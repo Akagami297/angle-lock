@@ -1,0 +1,62 @@
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body, #app { margin: 0; height: 100%; background: #02060f; overflow: hidden; }
+body { font-family: 'Rajdhani', 'Segoe UI', system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+#app { display: flex; align-items: center; justify-content: center; }
+
+#game {
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  display: block;
+  touch-action: none;
+  cursor: none;
+  background: #050a1c;
+}
+
+/* ---------------- second-screen board ---------------- */
+.tv-wrap { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+.tv {
+  --u: calc(min(100vw, 100vh * 16 / 9) / 100);
+  width: min(100vw, calc(100vh * 16 / 9)); height: min(100vh, calc(100vw * 9 / 16));
+  font-size: var(--u);
+  position: relative; display: flex; flex-direction: column; padding: 2.6em 4em 2em;
+  background:
+    radial-gradient(60em 30em at 50% 120%, rgba(46, 230, 255, 0.22), transparent 70%),
+    linear-gradient(180deg, #040818 0%, #0b1f45 60%, #061424 100%);
+  overflow: hidden;
+}
+.tv::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.5;
+  background-image: linear-gradient(rgba(70, 210, 255, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(70, 210, 255, 0.07) 1px, transparent 1px);
+  background-size: 4em 4em; mask-image: linear-gradient(180deg, transparent 10%, #000 100%);
+}
+.tv > * { position: relative; }
+.tv header { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 2em; }
+.brand .logo { font-size: 4.6em; font-weight: 700; letter-spacing: 0.14em; text-shadow: 0 0 0.35em #2ee6ff; line-height: 1; }
+.brand .sub { margin-left: 1.2em; font-size: 1.7em; letter-spacing: 0.4em; color: #9fe6ff; font-weight: 600; }
+.clock { font-size: 1.8em; letter-spacing: 0.25em; color: #7fc9ff; font-weight: 600; }
+.tv main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3em; flex: 1; min-height: 0; }
+.col h2 { margin: 0 0 0.6em; font-size: 2em; letter-spacing: 0.3em; color: #ffd24a; text-shadow: 0 0 0.5em rgba(255, 210, 74, 0.6); }
+.col:nth-child(2) h2 { color: #ff8ad8; text-shadow: 0 0 0.5em rgba(255, 106, 213, 0.6); }
+ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.38em; }
+.row { display: grid; grid-template-columns: 1.6em minmax(0, 1fr) 6.2em 4.4em; align-items: center; gap: 0.5em; padding: 0.22em 0.8em; border-radius: 0.5em; background: rgba(255, 255, 255, 0.05); font-size: 1.7em; line-height: 1.2; transition: background 0.4s; }
+.row .rk { color: #7fc9ff; font-weight: 700; }
+.row .nm { letter-spacing: 0.22em; font-weight: 700; }
+.row .tt { font-size: 0.5em; letter-spacing: 0.14em; white-space: nowrap; color: #7fa6c9; font-weight: 600; text-align: right; }
+.row .sc { text-align: right; color: #bfeaff; font-weight: 600; font-variant-numeric: tabular-nums; }
+.row.m1 .rk, .row.m1 .nm { color: #ffd24a; text-shadow: 0 0 0.4em rgba(255, 210, 74, 0.7); }
+.row.m2 .rk, .row.m2 .nm { color: #dcecff; }
+.row.m3 .rk, .row.m3 .nm { color: #e8a06c; }
+.row.empty { opacity: 0.35; }
+.row.fresh { background: rgba(46, 230, 255, 0.28); box-shadow: 0 0 1.2em rgba(46, 230, 255, 0.6); animation: pop 1s ease-out; }
+@keyframes pop { 0% { transform: scale(1.06); } 100% { transform: scale(1); } }
+.tv footer { display: flex; align-items: center; justify-content: space-between; margin-top: 1.4em; gap: 2em; }
+.live { display: flex; align-items: center; gap: 1.4em; padding: 0.7em 1.6em; border-radius: 3em; background: rgba(6, 16, 32, 0.85); border: 0.14em solid rgba(127, 201, 255, 0.5); font-size: 1.6em; white-space: nowrap; }
+.live b { letter-spacing: 0.22em; }
+.live .big { font-size: 1.5em; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 0 0.4em #2ee6ff; }
+.live span { color: #9db9d6; }
+.live .dot { width: 0.7em; height: 0.7em; border-radius: 50%; background: #7fa6c9; display: inline-block; }
+.live.on { border-color: #5dffa6; box-shadow: 0 0 1.4em rgba(93, 255, 166, 0.45); }
+.live.on .dot { background: #5dffa6; animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: 0.25; } }
+.note { font-size: 1.3em; color: #7fa6c9; letter-spacing: 0.1em; text-align: right; font-weight: 500; white-space: nowrap; }

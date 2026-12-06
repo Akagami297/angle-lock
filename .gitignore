@@ -1,0 +1,6 @@
+node_modules/
+dist/
+test-results/
+*.log
+.DS_Store
+# NOTE: do NOT ignore .idea/ .junie/ .air/ - the hackathon encourages committing them as proof of JetBrains tool use.
