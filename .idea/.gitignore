@@ -1,0 +1,8 @@
+# User-specific IDE state. Shared project files in this folder ARE committed
+# (hackathon evidence of WebStorm use).
+/workspace.xml
+/tasks.xml
+/usage.statistics.xml
+/shelf/
+/httpRequests/
+/dynamic.xml

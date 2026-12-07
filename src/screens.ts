@@ -42,7 +42,7 @@ export function drawBoardList(c: Ctx, entries: ScoreEntry[], x: number, y: numbe
 
 /* ---------------------------------------------------------------- attract */
 
-export function drawAttract(c: Ctx, time: number, top: ScoreEntry[], muted: boolean): Button[] {
+export function drawAttract(c: Ctx, time: number, top: ScoreEntry[], muted: boolean, champion: ScoreEntry | null): Button[] {
   // dim the floor + top so the UI is readable but the demo scene stays vivid
   const bot = c.createLinearGradient(0, 560, 0, H);
   bot.addColorStop(0, 'rgba(2,6,16,0)'); bot.addColorStop(0.3, 'rgba(2,6,16,0.78)'); bot.addColorStop(1, 'rgba(2,6,16,0.95)');
@@ -53,6 +53,10 @@ export function drawAttract(c: Ctx, time: number, top: ScoreEntry[], muted: bool
 
   text(c, 'ANGLE LOCK', W / 2, 98, { size: 104, align: 'center', color: '#ffffff', spacing: 14, glow: '#2ee6ff', glowBlur: 30, stroke: 'rgba(0,0,0,0.5)', strokeW: 8 });
   text(c, 'HOLD THE CALL  -  CRACK THE PEEK', W / 2, 142, { size: 30, align: 'center', color: '#9fe6ff', spacing: 9, weight: 600 });
+
+  if (champion) {
+    text(c, `TO BEAT TODAY   ${champion.name}   ${fmtScore(champion.score)}`, W / 2, 178, { size: 26, align: 'center', color: '#ffd24a', spacing: 5, glow: '#ffd24a', glowBlur: 10, weight: 600 });
+  }
 
   // how to play: three steps, icon + 2 words, no paragraph
   const steps = [
@@ -88,8 +92,47 @@ export function drawAttract(c: Ctx, time: number, top: ScoreEntry[], muted: bool
 
   text(c, 'Unofficial fan-made prototype  -  original art, names and sounds', cx, 882, { size: 17, align: 'center', color: 'rgba(160,190,220,0.45)', weight: 500, spacing: 1 });
   if (muted) text(c, 'SOUND OFF (M)', W - 30, 34, { size: 20, align: 'right', color: 'rgba(160,190,220,0.6)' });
-  return [{ id: 'start', x: 0, y: 0, w: W, h: H }];
+  // Staff gear is checked first so a click here does not start a round.
+  pill(c, 24, 16, 110, 36, 'rgba(6,16,32,0.7)', 'rgba(160,190,220,0.35)', 1.5, 18);
+  text(c, 'STAFF', 79, 41, { size: 18, align: 'center', color: 'rgba(200,220,240,0.7)', spacing: 3, weight: 600 });
+  return [
+    { id: 'staff', x: 24, y: 16, w: 110, h: 36 },
+    { id: 'start', x: 0, y: 0, w: W, h: H },
+  ];
 }
+
+export interface StaffState {
+  muted: boolean;
+  fullscreen: boolean;
+  confirmClear: boolean;
+  pausedHint: boolean;
+}
+
+/** On-screen staff menu. Replaces the old key-chord-only maintenance path. */
+export function drawStaff(c: Ctx, s: StaffState): Button[] {
+  c.fillStyle = 'rgba(2,6,16,0.82)'; c.fillRect(0, 0, W, H);
+  panel(c, 420, 140, 760, 620, '#7fc9ff');
+  text(c, 'STAFF MENU', W / 2, 210, { size: 48, align: 'center', color: '#ffffff', spacing: 8, glow: '#2ee6ff', glowBlur: 16 });
+  text(c, 'cabinet only  -  not shown to players', W / 2, 250, { size: 22, align: 'center', color: '#7fa6c9', spacing: 3, weight: 500 });
+  const items: { id: string; label: string; sub: string; accent: string }[] = [
+    { id: 'fullscreen', label: s.fullscreen ? 'EXIT FULLSCREEN' : 'ENTER FULLSCREEN', sub: 'or press F', accent: '#2ee6ff' },
+    { id: 'mute', label: s.muted ? 'SOUND IS OFF' : 'SOUND IS ON', sub: 'or press M', accent: s.muted ? '#ff8f9d' : '#5dffa6' },
+    { id: 'export', label: 'EXPORT SCORES (CSV)', sub: 'downloads a file on this device', accent: '#ffd24a' },
+    { id: 'clear', label: s.confirmClear ? 'CLICK AGAIN TO CONFIRM WIPE' : 'CLEAR ALL SCORES', sub: s.confirmClear ? 'this cannot be undone' : 'today and all-time on this device', accent: '#ff6b7f' },
+    { id: 'close', label: 'CLOSE', sub: 'or press Esc', accent: '#9db9d6' },
+  ];
+  const buttons: Button[] = [];
+  items.forEach((it, i) => {
+    const y = 280 + i * 88, x = 470, w = 660, h = 76;
+    pill(c, x, y, w, h, 'rgba(255,255,255,0.06)', it.accent, 2, 18);
+    text(c, it.label, W / 2, y + 36, { size: 30, align: 'center', color: it.accent, spacing: 3, weight: 700 });
+    text(c, it.sub, W / 2, y + 62, { size: 20, align: 'center', color: '#8db6d8', weight: 500 });
+    buttons.push({ id: it.id, x, y, w, h });
+  });
+  void s.pausedHint;
+  return buttons;
+}
+
 
 /* -------------------------------------------------------------- countdown */
 

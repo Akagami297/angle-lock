@@ -19,9 +19,9 @@ Controls: **mouse / pen** - move to aim, click to fire. **Touch** - hold a finge
 
 ## Booth loop
 
-attract (self-playing demo + today's top 5) -> 3-2-1 -> 90 s round -> results (title, points, headshots, pre-aims, avg reaction, best streak) -> 3-character tag entry (physical keyboard **or** on-screen keys) -> leaderboard -> *Play again* / auto-reset.
+attract (self-playing demo + today's top 5 + a *TO BEAT TODAY* banner) -> 3-2-1 -> 90 s round -> results (title, points, headshots, pre-aims, avg reaction, best streak) -> 3-character tag entry (physical keyboard **or** on-screen keys) -> leaderboard -> *Play again* / auto-reset.
 
-Auto-reset rules (all configurable, see below): walk away mid-round for 20 s -> back to attract; results screen untouched for 25 s -> back to attract (the score is auto-saved as `---` only if it makes today's top 10); leaderboard untouched for 12 s -> attract. `Esc` is a staff "reset now".
+Auto-reset rules (all configurable, see below): walk away mid-round for 20 s -> back to attract; results screen untouched for 25 s -> back to attract (the score is auto-saved as `---` only if it makes today's top 10); leaderboard untouched for 12 s -> attract. `Esc` is a staff "reset now". Hiding the tab (or the cabinet monitor sleeping) **pauses** the clock and the idle timer so a backgrounded game does not expire. A `STAFF` button on attract (also `Shift+S` / backtick off-round) opens an on-screen menu: fullscreen, mute, export CSV, clear scores. Add `?kiosk=1` to request fullscreen on the first Play gesture. The cabinet also tries to take a screen wake lock during a round.
 
 ## Second screen (offline)
 
@@ -58,7 +58,8 @@ The e2e script uses `playwright-core` with the system Chrome (`CHROME_PATH=/path
 | `resultIdle` | 25 | seconds on results before auto-reset |
 | `boardIdle` | 12 | seconds on the leaderboard before auto-reset |
 | `seed` | random | fixed seed for a repeatable sequence of calls |
-| `debug` | off | exposes `window.__al.snapshot()` (used by the e2e test) |
+| `debug` | off | exposes `window.__al.snapshot()` and `window.__al.setPaused()` (used by the e2e test) |
+| `kiosk` | off | request fullscreen on the first Play gesture |
 
 ## Project layout
 
@@ -66,9 +67,9 @@ The e2e script uses `playwright-core` with the system Chrome (`CHROME_PATH=/path
 src/engine.ts    pure game logic: calls, peeks, allies, scoring, tuning knobs (unit tested)
 src/angles.ts    the five angles: geometry, head spots, hit radii
 src/render.ts    canvas scene, HUD, crosshair (static layers pre-rendered per resize)
-src/screens.ts   attract / countdown / results / leaderboard screens
-src/app.ts       state machine, input (mouse/touch/keys), auto-reset, demo bot
-src/storage.ts   localStorage scores + BroadcastChannel/storage sync
+src/screens.ts   attract / countdown / results / leaderboard / staff menu
+src/app.ts       state machine, input (mouse/touch/keys), auto-reset, hidden-tab pause, kiosk, staff menu
+src/storage.ts   localStorage scores + BroadcastChannel/storage sync, CSV export, quota eviction
 src/tv.ts        second-screen board (DOM)
 src/audio.ts     synthesized WebAudio sounds (nothing sampled)
 tests/           vitest unit tests
@@ -79,11 +80,11 @@ Stack: Vite + TypeScript + Canvas 2D, ~45 kB of JS, one bundled font (Rajdhani, 
 
 ## Scoring
 
-Headshot = 100 + up to 100 speed bonus (full at <=150 ms, zero at 600 ms) + 50 if you were already pre-aimed when the peek started, all times the streak multiplier (x1..x5, +1 per 3 headshots). Body hit = 40 and resets the streak. Miss -25, too early -40, friendly fire -150. Ranks: Rookie, Contender (2.5k), Sharpshooter (8k), Oracle (18k), Legend (32k). All numbers live in `TUNING` in `src/engine.ts`.
+Headshot = 100 + up to 100 speed bonus (full at <=250 ms, zero at 700 ms) + 50 if you were already pre-aimed when the peek started, all times the streak multiplier (x1..x5, +1 per 3 headshots). Body hit = 40 and resets the streak. Miss -25, too early -40, friendly fire -150. Early windows are slightly more generous and the ramp is slower than the first prototype, so a first-time booth player has a readable first half. Ranks: Rookie, Contender (3k), Sharpshooter (10k), Oracle (22k), Legend (40k). A noisy human-sim playtest (`tests/playtest.test.ts`) keeps casual players in Contender, average in Sharpshooter, skilled in Oracle, and very sharp players in Legend. All numbers live in `TUNING` in `src/engine.ts`.
 
 ## Status
 
-First playable prototype. See [TODO.md](TODO.md) for the plan and for how JetBrains tool usage will be recorded, and [AI_SHOWCASE.md](AI_SHOWCASE.md) for the AI-workflow story (honest log, including which parts predate JetBrains tooling).
+Playable booth prototype, second pass (playtest tuning + cabinet hardening). JetBrains tools are installed on the work box but not yet signed in — see [docs/JETBRAINS.md](docs/JETBRAINS.md). The second-map plan is in [docs/MAP2.md](docs/MAP2.md). See [TODO.md](TODO.md) and [AI_SHOWCASE.md](AI_SHOWCASE.md) for the honest tool-usage log.
 
 ## License
 

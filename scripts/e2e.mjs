@@ -53,11 +53,11 @@ try {
   await game.goto(`${BASE}/?debug=1`);
   const now = Date.now();
   const fixtures = [
-    ['KAI', 8420, 'SHARPSHOOTER', 0], ['MIA', 6310, 'CONTENDER', 1], ['RIO', 5120, 'CONTENDER', 2],
+    ['KAI', 12420, 'SHARPSHOOTER', 0], ['MIA', 8310, 'CONTENDER', 1], ['RIO', 5120, 'CONTENDER', 2],
     ['NOA', 3890, 'CONTENDER', 3], ['ZEN', 2750, 'CONTENDER', 4], ['LEO', 2210, 'CONTENDER', 5],
     ['EVA', 1630, 'CONTENDER', 6], ['SKY', 990, 'ROOKIE', 7], ['BOB', 410, 'ROOKIE', 8],
   ].map(([name, score, title, i]) => ({ name, score, title, ts: now - (i + 1) * 600000, headshots: 8, peeks: 12, avgRtMs: 310, bestStreak: 5 }));
-  const allTime = [['ACE', 33640, 'LEGEND'], ['VEX', 21980, 'ORACLE'], ['JAY', 9740, 'SHARPSHOOTER']]
+  const allTime = [['ACE', 45200, 'LEGEND'], ['VEX', 24800, 'ORACLE'], ['JAY', 13200, 'SHARPSHOOTER']]
     .map(([name, score, title], i) => ({ name, score, title, ts: now - (2 + i) * 86400000, headshots: 20, peeks: 24, avgRtMs: 240, bestStreak: 14 }));
   await game.evaluate((rows) => { localStorage.clear(); localStorage.setItem('anglelock.v1.scores', JSON.stringify(rows)); }, [...fixtures, ...allTime]);
 
@@ -211,6 +211,42 @@ try {
   const tsum = (await until(tpage, (x) => x.mode === 'results', 5000, 'touch results')).summary;
   check('touch: hold-to-aim, lift-to-fire lands headshots', tsum.headshots >= 2, `${tsum.headshots}/${tsum.peeks}, score=${tsum.score}`);
   await tctx.close();
+
+
+  /* ---- 8. staff menu + hidden-tab pause ---- */
+  await game.bringToFront();
+  await game.goto(`${BASE}/?debug=1&round=18&seed=7&countdown=1&idle=1.6&resultIdle=60&boardIdle=60`);
+  // Re-assert today's top so the attract banner has a known champion after earlier saves.
+  await game.evaluate(() => {
+    const rows = JSON.parse(localStorage.getItem('anglelock.v1.scores') || '[]');
+    const today = rows.filter((e) => e.ts > Date.now() - 3600_000);
+    const top = today.sort((a, b) => b.score - a.score)[0];
+    window.__alChampionExpect = top ? top.name : null;
+  });
+  await game.waitForFunction(() => window.__al);
+  await until(game, (x) => x.mode === 'attract', 5000, 'staff attract');
+  const staffPos = toScreen(await snap(game), 79, 34);
+  await game.mouse.click(staffPos.x, staffPos.y);
+  s = await until(game, (x) => x.mode === 'staff', 2000, 'staff menu');
+  check('STAFF button opens the on-screen staff menu', s.mode === 'staff');
+  await game.keyboard.press('Escape');
+  s = await snap(game);
+  check('Esc closes the staff menu back to attract', s.mode === 'attract');
+  const expectedChamp = await game.evaluate(() => window.__alChampionExpect);
+  check('daily champion is surfaced on attract', s.champion === expectedChamp && !!s.champion, `champion=${s.champion} expected=${expectedChamp}`);
+
+  await game.mouse.click(800, 450);
+  await until(game, (x) => x.mode === 'play', 4000, 'pause play');
+  await game.evaluate(() => window.__al.setPaused(true));
+  const left1 = (await snap(game)).timeLeft;
+  await sleep(2000);
+  const mid = await snap(game);
+  check('hidden tab pauses the round clock', mid.mode === 'play' && mid.paused === true && Math.abs(mid.timeLeft - left1) < 0.4, `mode=${mid.mode} left ${left1} -> ${mid.timeLeft}`);
+  check('hidden tab does not trip the walk-away reset', mid.mode === 'play');
+  await game.evaluate(() => window.__al.setPaused(false));
+  await sleep(2000);
+  s = await snap(game);
+  check('after unpause, walk-away idle still works', s.mode === 'attract', `mode=${s.mode}`);
 
   check('no page errors / console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {

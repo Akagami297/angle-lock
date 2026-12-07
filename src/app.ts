@@ -5,11 +5,11 @@ import { Round, titleFor, type GameEvent, type Summary } from './engine';
 import { Fx } from './fx';
 import { buildLayers, drawCrosshair, drawHud, drawScene, text, type Layers } from './render';
 import {
-  drawAttract, drawBoard, drawCountdown, drawEnding, drawResults, inBtn, type Button,
+  drawAttract, drawBoard, drawCountdown, drawEnding, drawResults, drawStaff, inBtn, type Button,
 } from './screens';
 import { Store, type LiveState, type ScoreEntry } from './storage';
 
-type Mode = 'attract' | 'countdown' | 'play' | 'ending' | 'results' | 'board';
+type Mode = 'attract' | 'countdown' | 'play' | 'ending' | 'results' | 'board' | 'staff';
 
 const ENDING_SECONDS = 1.5;
 
@@ -38,6 +38,11 @@ export class App {
   private savedEntry: ScoreEntry | null = null;
   private savedRank = 0;
   private hintReps = 3;
+  private paused = false;
+  private staffConfirm = false;
+  private staffFrom: Mode = 'attract';
+  private activePointer: number | null = null;
+  private wake: WakeLockSentinel | null = null;
 
   constructor(private canvas: HTMLCanvasElement, private store: Store, private sfx: Sfx) {
     const ctx = canvas.getContext('2d');
@@ -46,6 +51,7 @@ export class App {
     this.demo = this.newDemo();
     this.bindInput();
     window.addEventListener('resize', () => this.resize());
+    document.addEventListener('visibilitychange', () => this.onVisibility());
     this.resize();
   }
 
@@ -53,6 +59,14 @@ export class App {
 
   start() {
     const loop = (now: number) => {
+      if (this.paused) {
+        // Freeze the idle clock and drop the elapsed dt so a hidden tab cannot
+        // expire a round or dump a catch-up burst when it becomes visible again.
+        this.lastActivity += now - this.last;
+        this.last = now;
+        requestAnimationFrame(loop);
+        return;
+      }
       const dt = Math.min(0.05, (now - this.last) / 1000);
       this.last = now;
       this.time += dt;
@@ -104,6 +118,8 @@ export class App {
     });
     cv.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (this.activePointer !== null && this.activePointer !== e.pointerId) return;
+      this.activePointer = e.pointerId;
       this.sfx.unlock();
       try { cv.setPointerCapture(e.pointerId); } catch { /* ignore */ }
       this.pointer = this.toLogical(e);
@@ -112,6 +128,8 @@ export class App {
       this.onDown(e.pointerType);
     });
     cv.addEventListener('pointerup', (e) => {
+      if (this.activePointer !== null && e.pointerId !== this.activePointer) return;
+      this.activePointer = null;
       // Touch: finger-down aims, lift fires - "hold the angle, release on the peek".
       if (e.pointerType === 'touch' && this.mode === 'play') {
         this.pointer = this.toLogical(e);
@@ -119,14 +137,26 @@ export class App {
         this.fire();
       }
     });
+    cv.addEventListener('pointercancel', (e) => {
+      if (e.pointerId === this.activePointer) this.activePointer = null;
+    });
+    cv.addEventListener('pointerleave', () => {
+      // Leaving the canvas is not activity and must not fire a shot.
+    });
     window.addEventListener('keydown', (e) => this.onKey(e));
   }
 
   private onDown(pointerType: string) {
     const { x, y } = this.pointer;
     switch (this.mode) {
-      case 'attract': this.startGame(); break;
+      case 'attract': {
+        const b = this.buttons.find((bb) => inBtn(bb, x, y));
+        if (b?.id === 'staff') { this.openStaff(); return; }
+        this.startGame();
+        break;
+      }
       case 'play': if (pointerType !== 'touch') this.fire(); break;
+      case 'staff':
       case 'results':
       case 'board': {
         const b = this.buttons.find((bb) => inBtn(bb, x, y));
@@ -139,6 +169,17 @@ export class App {
 
   private onButton(id: string) {
     if (id === 'again') { this.startGame(); return; }
+    if (id === 'staff') { this.openStaff(); return; }
+    if (id === 'close') { this.closeStaff(); return; }
+    if (id === 'fullscreen') { this.toggleFullscreen(); return; }
+    if (id === 'mute') { this.sfx.muted = !this.sfx.muted; return; }
+    if (id === 'export') { this.exportScores(); return; }
+    if (id === 'clear') {
+      if (!this.staffConfirm) { this.staffConfirm = true; return; }
+      this.store.clear();
+      this.staffConfirm = false;
+      return;
+    }
     if (!id.startsWith('key:')) return;
     const k = id.slice(4);
     this.sfx.key();
@@ -160,7 +201,16 @@ export class App {
         return;
       }
     }
-    if (k === 'Escape') { this.toAttract(); return; }
+    if (k === 'Escape') {
+      if (this.mode === 'staff') this.closeStaff();
+      else this.toAttract();
+      return;
+    }
+    if ((k === '`' || (k === 'S' && e.shiftKey)) && this.mode !== 'play' && this.mode !== 'results' && this.mode !== 'countdown' && this.mode !== 'ending') {
+      if (this.mode === 'staff') this.closeStaff();
+      else this.openStaff();
+      return;
+    }
     switch (this.mode) {
       case 'attract':
         if (k === 'Enter' || k === ' ') { e.preventDefault(); this.startGame(); }
@@ -194,6 +244,8 @@ export class App {
     this.lastTick = -1;
     this.setMode('countdown');
     this.sfx.unlock();
+    if (CFG.kiosk && !document.fullscreenElement) void document.documentElement.requestFullscreen?.();
+    void this.requestWake();
   }
 
   private toAttract() {
@@ -203,6 +255,55 @@ export class App {
     this.bot.repIdx = -1;
     this.setMode('attract');
     this.publish('idle', true);
+    void this.releaseWake();
+  }
+
+  private openStaff() {
+    this.staffFrom = this.mode === 'staff' ? 'attract' : this.mode;
+    this.staffConfirm = false;
+    this.setMode('staff');
+  }
+
+  private closeStaff() {
+    const back = this.staffFrom === 'staff' ? 'attract' : this.staffFrom;
+    this.setMode(back);
+  }
+
+  private toggleFullscreen() {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen?.();
+  }
+
+  private exportScores() {
+    const csv = this.store.exportCsv();
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `angle-lock-scores-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  private onVisibility() {
+    const hidden = document.hidden;
+    this.paused = hidden;
+    if (!hidden) {
+      this.last = performance.now();
+      if (this.mode === 'play' || this.mode === 'countdown') void this.requestWake();
+    }
+  }
+
+  private async requestWake() {
+    try {
+      const api = navigator.wakeLock;
+      if (!api?.request) return;
+      this.wake = await api.request('screen');
+    } catch { /* unsupported, or the page is not visible yet */ }
+  }
+
+  private async releaseWake() {
+    try { await this.wake?.release(); } catch { /* already released */ }
+    this.wake = null;
   }
 
   private fire() {
@@ -325,6 +426,7 @@ export class App {
     const idleFor = (now - this.lastActivity) / 1000;
     switch (this.mode) {
       case 'attract':
+      case 'staff':
         this.updateBot(dt);
         break;
       case 'countdown': {
@@ -397,7 +499,18 @@ export class App {
     if (this.mode === 'attract') {
       drawScene(c, { round: this.demo, layers: this.layers, fx: this.fx, time: this.time, pointer: null, showAim: true });
       drawCrosshair(c, this.bot.x, this.bot.y, this.demo, this.fx.kick);
-      this.buttons = drawAttract(c, this.time, this.store.top(5, 'today'), this.sfx.muted);
+      this.buttons = drawAttract(c, this.time, this.store.top(5, 'today'), this.sfx.muted, this.store.todayChampion());
+      return;
+    }
+
+    if (this.mode === 'staff') {
+      drawScene(c, { round: this.demo, layers: this.layers, fx: this.fx, time: this.time, pointer: null, showAim: true });
+      this.buttons = drawStaff(c, {
+        muted: this.sfx.muted,
+        fullscreen: !!document.fullscreenElement,
+        confirmClear: this.staffConfirm,
+        pausedHint: this.paused,
+      });
       return;
     }
 
@@ -452,6 +565,14 @@ export class App {
       } : null,
       demo: { state: this.demo.rep.state, angle: this.demo.rep.angleIdx },
       pointerDist: rep ? dist(this.pointer.x, this.pointer.y, ANGLES[rep.angleIdx].head.x, ANGLES[rep.angleIdx].head.y) : null,
+      paused: this.paused,
+      champion: this.store.todayChampion()?.name ?? null,
     };
+  }
+
+  /** Test hook: simulate a hidden tab without stubbing document.hidden. */
+  setPaused(v: boolean) {
+    this.paused = v;
+    if (!v) this.last = performance.now();
   }
 }

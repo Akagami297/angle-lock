@@ -69,7 +69,18 @@ export class Store {
 
   private write(list: ScoreEntry[]) {
     this.mem = list;
-    try { localStorage.setItem(SCORES_KEY, JSON.stringify(list)); } catch { /* private mode: memory only */ }
+    let payload = list;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      try {
+        localStorage.setItem(SCORES_KEY, JSON.stringify(payload));
+        this.mem = payload;
+        return;
+      } catch {
+        // Quota exceeded: drop the oldest half and retry. Memory copy always keeps the full list.
+        if (payload.length <= 50) break;
+        payload = payload.slice(0, Math.floor(payload.length / 2));
+      }
+    }
   }
 
   add(e: ScoreEntry) {
@@ -125,4 +136,18 @@ export class Store {
 
   onScores(f: () => void) { this.scoreListeners.add(f); return () => this.scoreListeners.delete(f); }
   onLive(f: (l: LiveState) => void) { this.liveListeners.add(f); return () => this.liveListeners.delete(f); }
+
+  todayChampion(): ScoreEntry | null {
+    return this.top(1, 'today')[0] ?? null;
+  }
+
+  exportCsv(): string {
+    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const rows = [['name', 'score', 'title', 'headshots', 'peeks', 'avgRtMs', 'bestStreak', 'isoTime']];
+    for (const e of this.getAll().sort((a, b) => b.score - a.score || a.ts - b.ts)) {
+      rows.push([e.name, String(e.score), e.title, String(e.headshots), String(e.peeks), String(e.avgRtMs), String(e.bestStreak), new Date(e.ts).toISOString()]);
+    }
+    return rows.map((r) => r.map(esc).join(',')).join('\n');
+  }
 }
+

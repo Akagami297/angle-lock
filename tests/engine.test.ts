@@ -34,8 +34,15 @@ describe('engine', () => {
   });
 
   it('is deterministic for a seed', () => {
-    expect(playPerfect(42).r.score).toBe(playPerfect(42).r.score);
-    expect(playPerfect(42).r.score).not.toBe(playPerfect(43).r.score);
+    const a = playPerfect(42);
+    const b = playPerfect(42);
+    const c = playPerfect(99);
+    expect(a.r.score).toBe(b.r.score);
+    expect(a.r.stats.headshots).toBe(b.r.stats.headshots);
+    expect(a.r.stats.rts).toEqual(b.r.stats.rts);
+    // Different seeds produce a different call sequence (scores can still tie).
+    expect(a.events.filter((e) => e.type === 'call').map((e) => e.type === 'call' ? e.angle : -1))
+      .not.toEqual(c.events.filter((e) => e.type === 'call').map((e) => e.type === 'call' ? e.angle : -1));
   });
 
   it('never calls the same angle twice in a row', () => {
@@ -121,7 +128,9 @@ describe('engine', () => {
   it('titles climb with score', () => {
     expect(titleFor(0).name).toBe('ROOKIE');
     expect(titleFor(3000).name).toBe('CONTENDER');
-    expect(titleFor(9000).name).toBe('SHARPSHOOTER');
+    expect(titleFor(12000).name).toBe('SHARPSHOOTER');
+    expect(titleFor(25000).name).toBe('ORACLE');
+    expect(titleFor(40000).name).toBe('LEGEND');
     expect(titleFor(99999).name).toBe('LEGEND');
   });
 });

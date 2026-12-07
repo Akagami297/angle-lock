@@ -3,11 +3,11 @@ import { mulberry32, type Rng } from './rng';
 
 /** All tuning knobs in one place so the booth feel can be adjusted quickly. */
 export const TUNING = {
-  callStart: 1.5, // seconds the player has to lock the called angle (first rep)...
-  callEnd: 0.9, // ...shrinking to this by rep ~14
-  peekStart: 0.85, // how long the enemy stays exposed (first rep)...
-  peekEnd: 0.5, // ...shrinking to this
-  rampReps: 14,
+  callStart: 1.7, // seconds the player has to lock the called angle (first rep)...
+  callEnd: 1.0, // ...shrinking to this by the end of the ramp
+  peekStart: 0.95, // how long the enemy stays exposed (first rep)...
+  peekEnd: 0.55, // ...shrinking to this
+  rampReps: 20, // slower ramp so the first half of a booth round stays readable
   lockHold: 0.2, // seconds inside the lock zone to count as LOCKED
   lockZone: 0.9, // x hitR
   preAimZone: 0.8, // x hitR, checked the instant the peek starts
@@ -15,8 +15,11 @@ export const TUNING = {
   earlyLockout: 0.6,
   gap: 0.38,
   allyDur: 0.55,
-  allyChance: 0.28,
-  allyFromRep: 3,
+  allyChance: 0.2,
+  allyFromRep: 5, // first few reps are a clean teaching stretch
+  /** Full speed bonus at or under this reaction time (seconds). Zero at speedZero. */
+  speedFull: 0.25,
+  speedZero: 0.7,
   pts: { head: 100, speed: 100, preAim: 50, body: 40, miss: -25, early: -40, friendly: -150 },
   maxMult: 5,
   streakPerMult: 3,
@@ -88,10 +91,10 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 
 export const TITLES: { min: number; name: string; color: string }[] = [
   { min: 0, name: 'ROOKIE', color: '#8aa4c8' },
-  { min: 2500, name: 'CONTENDER', color: '#5dd6ff' },
-  { min: 8000, name: 'SHARPSHOOTER', color: '#5dffa6' },
-  { min: 18000, name: 'ORACLE', color: '#ffd24a' },
-  { min: 32000, name: 'LEGEND', color: '#ff6ad5' },
+  { min: 3000, name: 'CONTENDER', color: '#5dd6ff' },
+  { min: 10000, name: 'SHARPSHOOTER', color: '#5dffa6' },
+  { min: 22000, name: 'ORACLE', color: '#ffd24a' },
+  { min: 40000, name: 'LEGEND', color: '#ff6ad5' },
 ];
 
 export function titleFor(score: number): { name: string; color: string } {
@@ -259,7 +262,7 @@ export class Round {
       const hx = a.head.x + peekOffset(a, rt);
       const hy = a.head.y;
       if (dist(p.x, p.y, hx, hy) <= a.hitR) {
-        const speed = Math.round(T.speed * clamp(1 - (rt - 0.15) / 0.45, 0, 1));
+        const speed = Math.round(T.speed * clamp(1 - (rt - TUNING.speedFull) / (TUNING.speedZero - TUNING.speedFull), 0, 1));
         const mult = this.mult;
         const points = (T.head + speed + (r.preAimed ? T.preAim : 0)) * mult;
         this.add(points);

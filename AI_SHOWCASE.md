@@ -12,6 +12,25 @@ What the AI did well: scaffolding quickly, writing the engine with deterministic
 
 What needed human judgement (to be filled in as the owner playtests): difficulty feel, whether the first ten seconds read without words, art direction.
 
-## Phase 1+ - with JetBrains tools
+## Phase 1 - tools installed, license not yet on this box (2026-12-08, WIB)
 
-_TODO: add dated entries for each Air / Junie session: prompt, what the agent changed, what we reviewed or reverted, screenshots._
+*Tool used: none of WebStorm / Air / Junie were licensed yet.* The All Products Pack + AI Ultimate codes arrived in the owner's Gmail and they redeemed them on their own JetBrains Account. The codes were **never read, pasted, or stored** on this box or in this repo.
+
+What was installed on the Linux work box (official downloads, checksums verified):
+
+- WebStorm 2026.3.0.1 (build WS-263.7307.348), which **bundles the Air in IDEs plugin**
+- Junie CLI 26.11.4 (build 4231.3) via `https://junie.jetbrains.com/install.sh`
+- JetBrains Toolbox 3.10.0.90010 (extracted, not launched — first launch is a GUI login)
+
+There is no headless license flow. Sign-in is a **browser login** to the same JetBrains Account. Exact steps for the owner on this box's desktop (`DISPLAY=:8`) are in [docs/JETBRAINS.md](docs/JETBRAINS.md). Nobody attempted that login from the assistant.
+
+Because Air and Junie cannot run until that sign-in, this product pass was done **without** those agents, so the `.air/` folder does not exist yet and there are no Junie session logs to commit. Shared WebStorm project files (`.idea/` run configurations and code style) and `.junie/guidelines.md` were written by hand so the project is ready the moment the owner signs in. That is configuration, not an AI session, and is not claimed as "built with Junie".
+
+Product work in this pass (still the same Grok Bot assistant, not Junie/Air):
+
+- Human-sim playtest harness (`tests/playtest.test.ts`) across casual / average / skilled / pro profiles. Used it to retune call/peek windows, a slower ramp, fewer early allies, a more human speed-bonus curve (full at 250 ms), and title thresholds (Contender 3k, Sharpshooter 10k, Oracle 22k, Legend 40k).
+- Booth hardening: hidden-tab pause (clock + idle), `?kiosk=1` fullscreen on first Play, screen wake lock, STAFF menu (export CSV, clear with confirm, mute, fullscreen), multi-pointer ignore, no fire on pointer cancel/leave, localStorage quota eviction, daily-champion banner on attract.
+- Concrete second-map plan: [docs/MAP2.md](docs/MAP2.md) ("Night Quay").
+- Unit tests and the Playwright e2e (including staff menu + pause) kept green.
+
+What still needs JetBrains-tool sessions once the owner signs in: voice callouts, implementing Night Quay, a 20–30 s Air process clip, demo deploy, the ≤3 min video, and the Devpost write-up.

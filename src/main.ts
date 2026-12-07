@@ -5,7 +5,6 @@ import './style.css';
 import { App } from './app';
 import { Sfx } from './audio';
 import { CFG } from './config';
-import { FONT } from './render';
 import { Store } from './storage';
 import { mountTv } from './tv';
 
@@ -31,7 +30,7 @@ async function boot() {
   root.appendChild(canvas);
   const app = new App(canvas, store, new Sfx());
   app.start();
-  if (CFG.debug) (window as unknown as { __al: unknown }).__al = { snapshot: () => app.snapshot(), font: FONT };
+  if (CFG.debug) (window as unknown as { __al: { snapshot: () => unknown; setPaused: (v: boolean) => void } }).__al = { snapshot: () => app.snapshot(), setPaused: (v: boolean) => app.setPaused(v) };
 }
 
 void boot();
