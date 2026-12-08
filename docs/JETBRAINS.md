@@ -64,3 +64,10 @@ After this, headless jobs work as `junie --auth="$JUNIE_API_KEY" "task"`.
 ## After sign-in
 
 Tell the assistant that sign-in is done (do not send codes). Subsequent feature work (voice callouts, map 2, demo deploy, video, write-up) should go through WebStorm / Air / Junie so `.idea`, `.junie`, and `.air` record real usage.
+
+## Status update — 2026-12-08 (WIB)
+
+- WebStorm is licensed (All Products Pack, until 7 Feb 2027) and JetBrains AI Ultimate is active. Junie runs inside WebStorm through the bundled AIR plugin.
+- **Junie CLI does not reuse the IDE/AIR login.** `junie` in non-interactive mode reports "Cannot find authorization". Interactive `junie` → "Continue with JetBrains AI (individual)" prints a browser URL on `https://junie.jetbrains.com/cli-auth?...` with a `redirect_uri` of `http://localhost:<port>` on this box, so the owner must open it in the box's own browser (desktop `DISPLAY=:8`) and approve. No password or token was handled by the assistant.
+
+Repo: https://github.com/Akagami297/angle-lock · Demo: https://akagami297.github.io/angle-lock/

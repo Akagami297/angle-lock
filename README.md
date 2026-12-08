@@ -5,6 +5,10 @@
 Built for the **Cloud9 x JetBrains: Sky's The Limit Hackathon 2026**, Category 3 (Event Mini Game).
 Unofficial fan-made prototype. All art, names, layout and sounds are original; there is no Riot, Cloud9 or JetBrains content in this repo, and no GRID data is used.
 
+**Play it:** https://akagami297.github.io/angle-lock/  ·  second screen: https://akagami297.github.io/angle-lock/#/tv  ·  booth mode: https://akagami297.github.io/angle-lock/?kiosk=1
+
+**Repo:** https://github.com/Akagami297/angle-lock
+
 ![attract](screens/01-attract.png)
 
 ## How it plays (no tutorial needed)
@@ -42,6 +46,10 @@ FULL=1 npm run e2e     # same, with the full 90 s round
 ```
 
 The e2e script uses `playwright-core` with the system Chrome (`CHROME_PATH=/path/to/chrome` to override), serves the production build, plays with a real mouse (and touch via CDP), and asserts: round timer, score, headshots, pre-aim detection, early-shot penalty, keyboard + on-screen tag entry, localStorage persistence, second-screen sync, walk-away/idle resets, and zero console errors. It refreshes the screenshots in `screens/`.
+
+### Live demo (GitHub Pages)
+
+Every push to `main` runs `.github/workflows/pages.yml`: `npm ci`, unit tests, then `vite build` with `VITE_BASE=/angle-lock/`, and deploys `dist/` to https://akagami297.github.io/angle-lock/. Local builds keep a relative base (`./`) so `dist/` also works from any folder on a booth laptop.
 
 ### Kiosk tips
 
