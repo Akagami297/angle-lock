@@ -21,11 +21,13 @@ Traps keep the callout meaningful: shooting before the peek is `TOO EARLY`, shoo
 
 Controls: **mouse / pen** - move to aim, click to fire. **Touch** - hold a finger to aim, *lift to fire* ("hold the angle, release on the peek"). Space/Enter also fire.
 
+**V** toggles spoken callouts; **M** mutes all sound, including voice. Voice is on by default and its preference is saved on this device. Speech needs a browser voice and may be unavailable offline; visual callouts and synthesized sound effects still work.
+
 ## Booth loop
 
 attract (self-playing demo + today's top 5 + a *TO BEAT TODAY* banner) -> 3-2-1 -> 90 s round -> results (title, points, headshots, pre-aims, avg reaction, best streak) -> 3-character tag entry (physical keyboard **or** on-screen keys) -> leaderboard -> *Play again* / auto-reset.
 
-Auto-reset rules (all configurable, see below): walk away mid-round for 20 s -> back to attract; results screen untouched for 25 s -> back to attract (the score is auto-saved as `---` only if it makes today's top 10); leaderboard untouched for 12 s -> attract. `Esc` is a staff "reset now". Hiding the tab (or the cabinet monitor sleeping) **pauses** the clock and the idle timer so a backgrounded game does not expire. A `STAFF` button on attract (also `Shift+S` / backtick off-round) opens an on-screen menu: fullscreen, mute, export CSV, clear scores, and map selection. The attract map button also cycles random / Yard / Quay. Add `?kiosk=1` to request fullscreen on the first Play gesture. The cabinet also tries to take a screen wake lock during a round.
+Auto-reset rules (all configurable, see below): walk away mid-round for 20 s -> back to attract; results screen untouched for 25 s -> back to attract (the score is auto-saved as `---` only if it makes today's top 10); leaderboard untouched for 12 s -> attract. `Esc` is a staff "reset now". Hiding the tab (or the cabinet monitor sleeping) **pauses** the clock and the idle timer so a backgrounded game does not expire. A `STAFF` button on attract (also `Shift+S` / backtick off-round) opens an on-screen menu: fullscreen, sound mute, voice toggle, export CSV, clear scores, and map selection. The attract map button also cycles random / Yard / Quay. Add `?kiosk=1` to request fullscreen on the first Play gesture. The cabinet also tries to take a screen wake lock during a round.
 
 ## Second screen (offline)
 
@@ -67,6 +69,7 @@ Every push to `main` runs `.github/workflows/pages.yml`: `npm ci`, unit tests, t
 | `boardIdle` | 12 | seconds on the leaderboard before auto-reset |
 | `seed` | random | fixed seed for a repeatable map and sequence of calls |
 | `map` | random | pin `yard` or `quay` (the attract or staff map selector can change it) |
+| `voice` | on | `voice=0` forces spoken callouts off for this page |
 | `debug` | off | exposes `window.__al.snapshot()` and `window.__al.setPaused()` (used by the e2e test) |
 | `kiosk` | off | request fullscreen on the first Play gesture |
 
@@ -82,6 +85,7 @@ src/app.ts       state machine, input (mouse/touch/keys), auto-reset, hidden-tab
 src/storage.ts   localStorage scores + BroadcastChannel/storage sync, CSV export, quota eviction
 src/tv.ts        second-screen board (DOM)
 src/audio.ts     synthesized WebAudio sounds (nothing sampled)
+src/voice.ts     gesture-gated browser speech for callouts
 tests/           vitest unit tests
 scripts/e2e.mjs  headless-browser end-to-end test
 ```

@@ -25,6 +25,7 @@ export const CFG = {
   idleBoard: num('boardIdle', 12),
   seed: q.has('seed') ? num('seed', 1) : null,
   map: parseMapPin(q.get('map')),
+  voiceOff: q.get('voice') === '0',
   debug: q.has('debug'),
   /** Request fullscreen on the first "play" gesture. Off by default so dev/e2e aren't disrupted. */
   kiosk: q.has('kiosk'),

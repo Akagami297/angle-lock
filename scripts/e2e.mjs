@@ -46,6 +46,31 @@ try {
   browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 });
   const game = await ctx.newPage();
+  await game.addInitScript(() => {
+    window.__speech = { spoken: [], cancels: 0, cancelStates: [] };
+    window.SpeechSynthesisUtterance = class {
+      constructor(text) { this.text = text; }
+    };
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
+      getVoices: () => [{ lang: 'en-US', name: 'Test English' }],
+      addEventListener: () => {},
+      cancel: () => { window.__speech.cancels++; window.__speech.cancelStates.push(window.__al?.snapshot()); },
+      speak: (utterance) => {
+        const s = window.__al?.snapshot();
+        window.__speech.spoken.push({ text: utterance.text, rate: utterance.rate, mode: s?.mode, rep: s?.rep });
+      },
+    } });
+    window.__banner = {};
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...rest) {
+      if (text === 'HOLD' && y === 152) window.__banner.holdRight = x + this.measureText(text).width;
+      if (['LAMP', 'CRATEWALK', 'HOIST', 'GANGWAY', 'STERN'].includes(text) && y === 156) {
+        const left = this.textAlign === 'center' ? x - this.measureText(text).width / 2 : x;
+        window.__banner[text] = { holdRight: window.__banner.holdRight, labelLeft: left };
+      }
+      return fillText.call(this, text, x, y, ...rest);
+    };
+  });
   const errors = [];
   game.on('pageerror', (e) => errors.push(String(e)));
   game.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -77,11 +102,12 @@ try {
   let s = await until(game, (x) => x.mode === 'attract' && x.demo.state === 'peek', 20000, 'demo peek');
   await game.screenshot({ path: SHOTS + '01-attract.png' });
   check('attract loop shows the self-playing demo', s.mode === 'attract');
+  check('attract demo never speaks', (await game.evaluate(() => window.__speech.spoken.length)) === 0);
   const attractMap = toScreen(s, 243, 34);
   for (const pin of ['yard', 'quay', null]) {
     await game.mouse.click(attractMap.x, attractMap.y);
     s = await snap(game);
-    check('attract map selector cycles without starting', s.mode === 'attract' && s.mapPin === pin, `pin=${s.mapPin}`);
+    check('attract map selector cycles without starting', s.mode === 'attract' && s.mapPin === pin && (!pin || s.demo.map === pin), `pin=${s.mapPin} demo=${s.demo.map}`);
   }
 
   /* ---- 2. play a real round with the real mouse ---- */
@@ -129,9 +155,16 @@ try {
   check('pre-aim detected for pre-aimed peeks', sum.preAims >= 4, `preAims=${sum.preAims}`);
   check('early shot was penalised and counted', s.stats.early === 1, `early=${s.stats.early}`);
   check('best streak tracked', sum.bestStreak >= 3, `bestStreak=${sum.bestStreak}`);
+  const spoken = await game.evaluate(() => window.__speech.spoken);
+  check('voice speaks each called angle including the first rep', spoken.length >= 4 && spoken[0].rep.idx === 0 && spoken.at(-1).rep.idx === s.rep.idx && spoken.every((v, i) => v.mode === 'play' && v.text === v.rep.label && v.rate === 1.15 && v.rep.idx === i), JSON.stringify(spoken.map((v) => `${v.rep.idx}:${v.text}`)));
+  check('debug snapshot exposes voice state', s.voice.supported && s.voice.enabled && s.voice.lastSpokenText === spoken.at(-1)?.text);
+  check('round end cancels speech', await game.evaluate(() => window.__speech.cancelStates.some((state) => state?.mode === 'play' && state.timeLeft === 0)));
 
   /* ---- 3. tag entry + leaderboard ---- */
   await sleep(1700); // let the count-up animation finish for the screenshot
+  await game.keyboard.type('v');
+  check('V remains a tag character on results', (await snap(game)).name === 'V' && (await snap(game)).voice.enabled);
+  await game.keyboard.press('Backspace');
   await game.keyboard.type('zed', { delay: 60 });
   s = await snap(game);
   check('keyboard tag entry works (uppercased, max 3)', s.name === 'ZED', `name=${s.name}`);
@@ -238,14 +271,19 @@ try {
   s = await until(game, (x) => x.mode === 'staff', 2000, 'staff menu');
   check('STAFF button opens the on-screen staff menu', s.mode === 'staff');
   await sleep(100); // allow the staff buttons to be drawn
-  const mapPos = toScreen(s, 800, 280 + 4 * 75 + 33);
+  const voicePos = toScreen(s, 800, 275 + 2 * 68 + 30);
+  await game.mouse.click(voicePos.x, voicePos.y);
+  check('staff voice toggle disables voice', !(await snap(game)).voice.enabled);
+  await game.mouse.click(voicePos.x, voicePos.y);
+  check('staff voice toggle restores voice', (await snap(game)).voice.enabled);
+  const mapPos = toScreen(s, 800, 275 + 5 * 68 + 30);
   const pins = [s.mapPin];
   for (let i = 0; i < 4; i++) {
     await game.mouse.click(mapPos.x, mapPos.y);
     pins.push((await snap(game)).mapPin);
   }
   check('staff map option cycles random / yard / quay', pins.every((p, i) => p === [null, 'yard', 'quay', null, 'yard'][i]), `pins=${pins.map((p) => String(p)).join(' -> ')}`);
-  const closePos = toScreen(s, 800, 280 + 5 * 75 + 33);
+  const closePos = toScreen(s, 800, 275 + 6 * 68 + 30);
   await game.mouse.click(closePos.x, closePos.y);
   s = await until(game, (x) => x.mode === 'attract', 2000, 'staff close button');
   check('staff CLOSE button returns to attract', s.mode === 'attract');
@@ -275,6 +313,8 @@ try {
   /* ---- 9. quay: pinned map and headshots ---- */
   await game.goto(`${BASE}/?debug=1&map=quay&round=10&seed=8&countdown=0.5&idle=60`);
   await game.waitForFunction(() => window.__al);
+  s = await snap(game);
+  check('quay: URL-pinned attract demo uses quay', s.mapPin === 'quay' && s.demo.map === 'quay');
   await game.mouse.click(800, 450);
   s = await until(game, (x) => x.mode === 'play', 4000, 'quay play');
   check('quay: debug snapshot reports the pinned map', s.map === 'quay', `map=${s.map}`);
@@ -291,6 +331,44 @@ try {
   }
   const qsum = (await until(game, (x) => x.mode === 'results', 5000, 'quay results')).summary;
   check('quay: headshots land', qsum.headshots >= 2, `${qsum.headshots}/${qsum.peeks}, score=${qsum.score}`);
+  const banner = await game.evaluate(() => window.__banner);
+  const longLabels = ['GANGWAY', 'CRATEWALK'].filter((label) => banner[label]);
+  check('quay: GANGWAY does not overlap HOLD', longLabels.includes('GANGWAY') && banner.GANGWAY.labelLeft > banner.GANGWAY.holdRight, JSON.stringify(banner.GANGWAY));
+
+  /* ---- 10. voice mute, visibility, and preference ---- */
+  await game.goto(`${BASE}/?debug=1&map=quay&round=14&seed=12&countdown=0.3&idle=60`);
+  await game.waitForFunction(() => window.__al);
+  await game.mouse.click(800, 450);
+  s = await until(game, (x) => x.mode === 'play' && x.rep.idx >= 1, 8000, 'voice calls');
+  const crateBanner = await game.evaluate(() => window.__banner.CRATEWALK);
+  check('quay: CRATEWALK does not overlap HOLD', !!crateBanner && crateBanner.labelLeft > crateBanner.holdRight, JSON.stringify(crateBanner));
+  const beforeMute = await game.evaluate(() => window.__speech.spoken.length);
+  await game.keyboard.press('v');
+  check('V disables voice and persists preference', !(await snap(game)).voice.enabled && await game.evaluate(() => localStorage.getItem('anglelock.v1.voice') === 'false'));
+  await until(game, (x) => x.rep.idx >= s.rep.idx + 1, 8000, 'muted next call');
+  check('V suppresses later calls', (await game.evaluate(() => window.__speech.spoken.length)) === beforeMute);
+  await game.keyboard.press('v');
+  await game.keyboard.press('m');
+  s = await snap(game);
+  await until(game, (x) => x.rep.idx >= s.rep.idx + 1, 8000, 'sound-muted next call');
+  check('global sound mute also silences voice', (await game.evaluate(() => window.__speech.spoken.length)) === beforeMute);
+  await game.keyboard.press('m');
+  const cancels = await game.evaluate(() => window.__speech.cancels);
+  await game.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  check('hiding the tab pauses and cancels speech', (await snap(game)).paused && (await game.evaluate(() => window.__speech.cancels)) > cancels);
+  await game.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
+  await game.keyboard.press('Escape');
+  const afterReset = await game.evaluate(() => window.__speech.spoken.length);
+  await sleep(2200);
+  check('returning to attract stays silent', (await game.evaluate(() => window.__speech.spoken.length)) === afterReset);
+  await game.goto(`${BASE}/?debug=1&voice=0&round=5&countdown=0.3&idle=60`);
+  await game.waitForFunction(() => window.__al);
+  await game.mouse.click(800, 450);
+  await until(game, (x) => x.mode === 'play', 4000, 'forced-off voice');
+  await game.keyboard.press('v');
+  s = await snap(game);
+  await until(game, (x) => x.mode === 'play' && x.rep.idx > s.rep.idx, 6000, 'forced-off next call');
+  check('voice=0 forces voice off even after V', !(await snap(game)).voice.enabled && (await game.evaluate(() => window.__speech.spoken.length)) === 0);
 
   check('no page errors / console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {

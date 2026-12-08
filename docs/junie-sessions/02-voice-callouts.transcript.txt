@@ -1,0 +1,200 @@
+Junie 26.11.4 (4231.3) (pid=3810589): log file: /home/box/.junie/logs/log-2026-12-08_222048-pid-3810589.log
+Authenticated successfully
+! Running: git status --short && git diff --stat
+● Opened file
+.junie/guidelines.md
+The project guidelines were opened.
+● Opened file
+README.md
+The README was opened.
+● Opened file
+src/render.ts [1 - 111]
+The rendering source file was opened.
+● Opened file
+src/config.ts
+The configuration file was opened.
+● Opened file
+src/screens.ts [1 - 111]
+The screen source file was opened.
+● Opened file
+src/app.ts [1 - 111]
+The source file was opened.
+● Opened file
+scripts/e2e.mjs [1 - 111]
+The end-to-end check script was opened for review; no changes or test results were reported.
+● git status --short && git diff --stat
+| ?? docs/junie-sessions/02-voice-callouts.prompt.md
+Git status shows one untracked documentation file, with no diff statistics reported.
+● Found "HOLD|callout" in src/render.ts
+src/render.ts [548—552]
+src/render.ts [613—617]
+src/render.ts [621—625]
+● Opened file
+src/audio.ts
+The audio source file was opened.
+● Opened file
+src/app.ts [298 - 418]
+The application file was opened at the specified section.
+● Opened file
+src/screens.ts [98 - 218]
+A screen source file was opened for inspection.
+● Opened file
+src/app.ts [98 - 218]
+The app source file was opened around line 108.
+● Opened file
+scripts/e2e.mjs [200 - 305]
+The end-to-end script was opened for inspection.
+● Opened file
+src/main.ts
+The application entry point was opened.
+● Opened file
+src/app.ts [498 - 594]
+The application file was opened at the requested location.
+● Opened file
+scripts/e2e.mjs [100 - 220]
+The end-to-end test script was opened and inspected around its gameplay interaction and touch-results checks.
+● Opened file
+src/app.ts [398 - 518]
+The source file was opened for inspection.
+● Opened file
+src/engine.ts [1 - 111]
+The engine source file was opened for inspection.
+● Opened file
+src/app.ts [198 - 318]
+The source file was opened for inspection.
+● Found "**/*" in tests
+tests/engine.test.ts
+tests/maps.test.ts
+tests/playtest.test.ts
+● Opened file
+src/engine.ts [97 - 217]
+Opened the engine source file; no changes or outcomes were reported.
+● Opened file
+src/render.ts [575 - 637]
+The render file was opened for inspection; no changes were made.
+● Opened file
+src/maps.ts
+The map module defines yard and quay maps and selects one based on a seed or an optional pinned map.
+● Opened file
+AI_SHOWCASE.md
+Opened the AI workflow log. It records that Junie implemented the Night Quay layout, map selection, procedural art, and shared-engine integration, with unit and browser coverage.
+● Open file
+The requested test file does not exist in the project.
+● Opened file
+package.json
+The package configuration was opened; no changes or test results were reported.
+● Edited files
+Updated src/config.ts
+Updated src/app.ts
+Updated src/screens.ts
+Updated src/render.ts
+The app now supports voice callouts with mute and toggle controls, updates demo map selection, and adjusts the staff menu and callout banner layout.
+● Found "voice:|mapPin:" in src/app.ts
+src/app.ts [25—29]
+src/app.ts [548—552]
+src/app.ts [590—594]
+src/app.ts [591—595]
+● Opened file
+src/engine.ts [202 - 322]
+The source file was opened for inspection.
+● Edited files
+Updated scripts/e2e.mjs
+The end-to-end checks were updated to cover voice playback and controls, speech cancellation, pinned demo maps, and banner label spacing. The test file was updated successfully.
+● Edited files
+Updated README.md
+Updated AI_SHOWCASE.md
+The README and showcase documentation were updated to describe browser speech callouts, voice and sound controls, and the Phase 4 work.
+● voice-module
+Implemented `src/voice.ts` and `tests/voice.test.ts` only.
+**API:** `new Voice(forcedOff = false)`; `unlock(): void`, `setMuted(muted: boolean): void`, `toggle(): void`, `speak(text: string): void`, `cancel(): void`; getters `enabled: boolean`, `supported: boolean`, `lastSpokenText: string | null`. The forced-off flag overrides the stored preference; `toggle()` changes that preference. Callers must invoke `cancel()` on visibility changes or when leaving play.
+**Validation:** `npx vitest run tests/voice.test.ts` passed 9 tests; `npx tsc --noEmit` passed.
+! Running: npx tsc --noEmit && npx vitest run
+● Opened file
+src/voice.ts
+The voice module was opened, but its contents are not summarized.
+● npx tsc --noEmit && npx vitest run
+| RUN  v5.1.2 /workspace/hackathons/cloud9/angle-lock
+| ...
+| Start at  22:24:20
+| Duration  234ms (tests 49%, transform 25%, import 20%, worker 6%)
+TypeScript checks completed, and all 41 tests across four files passed.
+● Opened file
+tests/voice.test.ts
+The voice test file was opened.
+● Edited files
+Updated scripts/e2e.mjs
+The end-to-end checks were updated to verify speech cancellation at round end, voice state during results tag entry, and the persisted disabled voice preference. The file update completed.
+● voice-module
+Separated global mute from the persisted voice preference. `enabled` now ignores global mute; `toggle()` persists only the voice preference.
+Focused tests: `npx vitest run tests/voice.test.ts` — 11 passed.
+! Running: npx tsc --noEmit && npx vitest run && npm run build && npm run e2e
+● npx tsc --noEmit && npx vitest run && npm run build && npm run e2e
+| RUN  v5.1.2 /workspace/hackathons/cloud9/angle-lock
+| ...
+| PASS  no page errors / console errors
+| ALL E2E CHECKS PASSED
+TypeScript checks, all 43 tests, the build, and all end-to-end checks completed successfully.
+! Running: git status --short && git diff --stat && git diff --check
+● Found "label:" in src/angles.ts
+src/angles.ts [8—12]
+src/angles.ts [28—32]
+src/angles.ts [33—37]
+src/angles.ts [38—42]
+src/angles.ts [43—47]
+...
+6 files more
+● Opened file
+src/rng.ts
+The RNG file was opened; no changes were made. Earlier verification passed, including TypeScript, unit tests, the production build, and the browser booth-loop suite.
+● git status --short && git diff --stat && git diff --check
+| M AI_SHOWCASE.md
+| ...
+| src/screens.ts                     |   8 ++--
+| 13 files changed, 136 insertions(+), 17 deletions(-)
+The working tree contains modified documentation, screenshots, and source files. The diff check completed successfully with no reported issues.
+● Opened file
+src/voice.ts
+The voice feature file was opened for review; the previous step reported that all requested verification passed.
+! Running: node --input-type=module -e "for(let a=1;a<15;a++){let t=(a+0x6d2b79f5)>>>0;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61); console.log(a,Math.floor(((t^(t>>>14))>>>0)/4294967296*5));}"
+● node --input-type=module -e "for(let a=1;a<15;a++){let t=(a+0x6d2b79f5)>>>0;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61); console.log(a,Math.floor(((t^(t>>>14))>>>0)/4294967296*5));}"
+| 1 3
+| ...
+| 13 2
+| 14 2
+The command completed successfully and printed calculated values for inputs 1 through 14.
+● Edited files
+Updated scripts/e2e.mjs
+The end-to-end checks were updated to verify GANGWAY and CRATEWALK banner spacing and ensure voice remains off after pressing V.
+! Running: npm run build && npm run e2e
+● npm run build && npm run e2e
+| > angle-lock@0.1.0 build
+| ...
+| PASS  no page errors / console errors
+| ALL E2E CHECKS PASSED
+The production build completed successfully, and all end-to-end checks passed.
+! Running: git restore -- screens/01-attract.png screens/02-gameplay-peek.png screens/03-headshot.png screens/04-results-name-entry.png screens/05-leaderboard.png screens/06-second-screen-board.png && git status --short && git diff --check
+● git restore -- screens/01-attract.png screens/02-gameplay-peek.png screens/03-headshot.png screens/04-results-name-entry.png screens/05-leaderboard.png screens/06-second-screen-board.png && git status --short && git diff --check
+| M AI_SHOWCASE.md
+| ...
+| ?? src/voice.ts
+| ?? tests/voice.test.ts
+The generated screenshot changes were restored, and the status check shows the remaining modified and untracked files. The command completed successfully.
+● TASK RESULT
+Added spoken callouts and fixed the Night Quay review issues.
+### Changes
+- Added gesture-gated voice controls, persistence, mute handling, and debug state.
+- Fixed callout banner spacing and pinned-map attract demos.
+- Updated documentation and browser/unit coverage.
+### Verification
+- `npx tsc --noEmit` and `npx vitest run` passed (43 tests).
+- `npm run build && npm run e2e` passed.
+# FILES
+Created tests/voice.test.ts
+Updated src/config.ts
+Updated src/app.ts
+Updated src/screens.ts
+Updated src/render.ts
+Created src/voice.ts
+Updated scripts/e2e.mjs
+Updated README.md
+Updated AI_SHOWCASE.md

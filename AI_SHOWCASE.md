@@ -42,6 +42,22 @@ What still needs JetBrains-tool sessions once the owner signs in: voice callouts
 - Because of that, **no Junie session has produced code yet**. Night Quay (map 2) and voice callouts are deliberately *not* implemented in this pass, so they can be built in real, logged Junie sessions instead of being backfilled.
 - Infrastructure done by Grok Bot with the owner's go-ahead: public repo, GitHub Actions workflow (tests + Vite build with `VITE_BASE=/angle-lock/`) and GitHub Pages demo.
 
-## Phase 3 - Night Quay (2026-12-08)
+## Phase 3 - Junie CLI sessions (2026-12-08, WIB)
 
-- Junie implemented the planned Night Quay layout, map selection, procedural art, and shared-engine integration, with unit and browser coverage. The owner supplied the map plan and project constraints; no human corrections are recorded in this session.
+Junie CLI 26.11.4 (build 4231.3) was signed in on the box at 22:05 WIB by the owner (Google sign-in to the JetBrains AI account, done by the owner in the browser). Auth was confirmed with a trivial "reply READY" task. From here, Junie was the **primary implementer**; Grok Bot wrote the prompts, reviewed, verified, and committed. Every prompt and the full (ANSI-stripped) Junie transcript are in `docs/junie-sessions/`.
+
+Junie's own edits to this file in sessions 1 and 2 said "no human corrections are recorded"; the entries below replace those with what actually happened, including the review step.
+
+### Session 1 - Night Quay (about 22:06-22:18 WIB)
+
+- **Prompt:** [`docs/junie-sessions/01-night-quay.prompt.md`](docs/junie-sessions/01-night-quay.prompt.md) - implement map 2 per `docs/MAP2.md`, map registry, seed/URL/staff selection, map name on HUD, unit + e2e tests, no commits.
+- **What Junie produced:** `src/maps.ts` (map registry, `selectMap(seed, pin)`), Night Quay geometry in `src/angles.ts` (LAMP, CRATEWALK, HOIST, GANGWAY, STERN), procedural quay art in `src/render.ts` (indigo sky, corrugated warehouse, crane, hanging lamps, water strip, pier boards, bollards, rope), `?map=yard|quay`, attract MAP button + STAFF map cycle (RANDOM / YARD / QUAY), HUD "NIGHT QUAY" label, map id in `__al.snapshot()`, `tests/maps.test.ts`, extended engine/playtest tests (both maps), and e2e rounds pinned to quay. It ran tsc, vitest (32 tests) and the full e2e itself, using two sub-agents (map-tests, quay-e2e).
+- **Grok Bot review:** independently re-ran tsc, 32/32 unit tests, and the full e2e (all green) and screenshotted the quay round. Found two issues, did **not** hand-patch them, and fed them back to Junie as part of session 2: (1) the in-round banner drew "HOLD" overlapping long labels like GANGWAY; (2) with MAP: QUAY pinned, the attract demo still showed the yard.
+- Commit: `629e941`.
+
+### Session 2 - voice callouts + review fixes (about 22:20-22:31 WIB)
+
+- **Prompt:** [`docs/junie-sessions/02-voice-callouts.prompt.md`](docs/junie-sessions/02-voice-callouts.prompt.md) - Web Speech callouts with a separate voice toggle and kiosk-safe rules, plus the two review fixes above, with unit + e2e tests.
+- **What Junie produced:** `src/voice.ts` (speechSynthesis wrapper: cancels before each call, rate 1.15, prefers an English voice, silent no-op when unsupported), wiring in `src/app.ts` (gesture unlock, speaks only in play including the first rep, cancels on round end / attract / hidden tab, global mute M silences voice), `V` key and STAFF "VOICE" toggle, `localStorage` preference `anglelock.v1.voice`, `?voice=0`, voice state in `__al.snapshot()`, `tests/voice.test.ts`, e2e with an injected fake speechSynthesis (spoken labels match called angles, toggles, mute, `?voice=0`), the banner layout fix, and pinned-map attract demo. It reported 43 unit tests and full e2e green.
+- **Grok Bot review:** re-ran tsc, 43/43 unit tests and the full e2e (54 PASS checks, 0 FAIL), and checked screenshots: "HOLD  CRATEWALK" no longer overlaps, and the pinned attract shows Night Quay. No manual code changes were needed in this session. Real speech output on physical speakers has not been heard yet (headless tests use a fake synth).
+

@@ -9,6 +9,7 @@ import {
   drawAttract, drawBoard, drawCountdown, drawEnding, drawResults, drawStaff, inBtn, type Button,
 } from './screens';
 import { Store, type LiveState, type ScoreEntry } from './storage';
+import { Voice } from './voice';
 
 type Mode = 'attract' | 'countdown' | 'play' | 'ending' | 'results' | 'board' | 'staff';
 
@@ -45,6 +46,7 @@ export class App {
   private staffFrom: Mode = 'attract';
   private activePointer: number | null = null;
   private wake: WakeLockSentinel | null = null;
+  private voice = new Voice(CFG.voiceOff);
 
   constructor(private canvas: HTMLCanvasElement, private store: Store, private sfx: Sfx) {
     const ctx = canvas.getContext('2d');
@@ -96,7 +98,8 @@ export class App {
   }
 
   private newDemo(): Round {
-    return new Round({ duration: Infinity, seed: (Math.random() * 2 ** 31) | 0 });
+    const seed = (Math.random() * 2 ** 31) | 0;
+    return new Round({ duration: Infinity, seed, map: selectMap(seed, this.mapPin) });
   }
 
   private setMode(m: Mode) {
@@ -126,6 +129,7 @@ export class App {
       if (this.activePointer !== null && this.activePointer !== e.pointerId) return;
       this.activePointer = e.pointerId;
       this.sfx.unlock();
+      this.voice.unlock();
       try { cv.setPointerCapture(e.pointerId); } catch { /* ignore */ }
       this.pointer = this.toLogical(e);
       this.pointerSeen = true;
@@ -178,7 +182,8 @@ export class App {
     if (id === 'staff') { this.openStaff(); return; }
     if (id === 'close') { this.closeStaff(); return; }
     if (id === 'fullscreen') { this.toggleFullscreen(); return; }
-    if (id === 'mute') { this.sfx.muted = !this.sfx.muted; return; }
+    if (id === 'mute') { this.toggleMute(); return; }
+    if (id === 'voice') { this.voice.toggle(); return; }
     if (id === 'map') { this.cycleMap(); return; }
     if (id === 'export') { this.exportScores(); return; }
     if (id === 'clear') {
@@ -198,9 +203,11 @@ export class App {
   private onKey(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     this.sfx.unlock();
+    this.voice.unlock();
     this.touch();
     const k = e.key;
-    if (k === 'm' || k === 'M') { if (this.mode !== 'results') { this.sfx.muted = !this.sfx.muted; return; } }
+    if (k === 'm' || k === 'M') { if (this.mode !== 'results') { this.toggleMute(); return; } }
+    if (k === 'v' || k === 'V') { if (this.mode !== 'results') { this.voice.toggle(); return; } }
     if (k === 'f' || k === 'F') {
       if (this.mode !== 'results') {
         if (document.fullscreenElement) void document.exitFullscreen();
@@ -241,6 +248,14 @@ export class App {
 
   private cycleMap() {
     this.mapPin = this.mapPin === null ? 'yard' : this.mapPin === 'yard' ? 'quay' : null;
+    this.demo = this.newDemo();
+    this.bot.repIdx = -1;
+    this.fx.clear();
+  }
+
+  private toggleMute() {
+    this.sfx.muted = !this.sfx.muted;
+    this.voice.setMuted(this.sfx.muted);
   }
 
   private startGame() {
@@ -261,6 +276,7 @@ export class App {
   }
 
   private toAttract() {
+    this.voice.cancel();
     this.round = null;
     this.fx.clear();
     this.demo = this.newDemo();
@@ -299,6 +315,7 @@ export class App {
   private onVisibility() {
     const hidden = document.hidden;
     this.paused = hidden;
+    if (hidden) this.voice.cancel();
     if (!hidden) {
       this.last = performance.now();
       if (this.mode === 'play' || this.mode === 'countdown') void this.requestWake();
@@ -361,7 +378,12 @@ export class App {
   private handle(events: GameEvent[], silent: boolean) {
     for (const e of events) {
       switch (e.type) {
-        case 'call': if (!silent) this.sfx.call(); break;
+        case 'call':
+          if (!silent) {
+            this.sfx.call();
+            if (this.mode === 'play') this.voice.speak(this.round!.map.angles[e.angle].label);
+          }
+          break;
         case 'lock': if (!silent) this.sfx.lock(); break;
         case 'peek': if (!silent) this.sfx.peek(); break;
         case 'shot':
@@ -448,6 +470,7 @@ export class App {
         if (this.countdown <= 0) {
           this.sfx.go();
           this.setMode('play');
+          this.voice.speak(this.round!.map.angles[this.round!.rep.angleIdx].label);
           this.hintReps = 3;
         }
         this.publish('countdown');
@@ -459,6 +482,7 @@ export class App {
         this.handle(ev, false);
         this.dispScore += (r.score - this.dispScore) * (1 - Math.exp(-dt * 12));
         if (r.over) {
+          this.voice.cancel();
           this.endingT = 0;
           this.dispScore = r.score;
           this.sfx.end();
@@ -519,6 +543,7 @@ export class App {
       drawScene(c, { round: this.demo, layers: this.layers[this.demo.map.id], fx: this.fx, time: this.time, pointer: null, showAim: true });
       this.buttons = drawStaff(c, {
         muted: this.sfx.muted,
+        voiceEnabled: this.voice.enabled,
         fullscreen: !!document.fullscreenElement,
         confirmClear: this.staffConfirm,
         pausedHint: this.paused,
@@ -565,6 +590,7 @@ export class App {
       mode: this.mode,
       map: r?.map.id ?? null,
       mapPin: this.mapPin,
+      voice: { enabled: this.voice.enabled, supported: this.voice.supported, lastSpokenText: this.voice.lastSpokenText },
       score: r?.score ?? 0,
       streak: r?.streak ?? 0,
       timeLeft: r?.timeLeft ?? 0,
@@ -574,11 +600,11 @@ export class App {
       title: this.summary ? titleFor(this.summary.score).name : null,
       canvas: { x: rect.left, y: rect.top, w: rect.width, h: rect.height },
       rep: rep && r ? {
-        idx: rep.idx, state: rep.state, angle: rep.angleIdx, head: r.map.angles[rep.angleIdx].head,
+        idx: rep.idx, state: rep.state, angle: rep.angleIdx, label: r.map.angles[rep.angleIdx].label, head: r.map.angles[rep.angleIdx].head,
         hitR: r.map.angles[rep.angleIdx].hitR, allyVisible: r.allyVisible(), locked: rep.locked,
         sincePeek: rep.state === 'peek' ? rep.t - rep.peekAt : null,
       } : null,
-      demo: { state: this.demo.rep.state, angle: this.demo.rep.angleIdx },
+      demo: { state: this.demo.rep.state, angle: this.demo.rep.angleIdx, map: this.demo.map.id },
       pointerDist: rep && r ? dist(this.pointer.x, this.pointer.y, r.map.angles[rep.angleIdx].head.x, r.map.angles[rep.angleIdx].head.y) : null,
       paused: this.paused,
       champion: this.store.todayChampion()?.name ?? null,
@@ -588,6 +614,7 @@ export class App {
   /** Test hook: simulate a hidden tab without stubbing document.hidden. */
   setPaused(v: boolean) {
     this.paused = v;
+    if (v) this.voice.cancel();
     if (!v) this.last = performance.now();
   }
 }

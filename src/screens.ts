@@ -107,6 +107,7 @@ export function drawAttract(c: Ctx, time: number, top: ScoreEntry[], muted: bool
 
 export interface StaffState {
   muted: boolean;
+  voiceEnabled: boolean;
   fullscreen: boolean;
   confirmClear: boolean;
   pausedHint: boolean;
@@ -116,12 +117,13 @@ export interface StaffState {
 /** On-screen staff menu. Replaces the old key-chord-only maintenance path. */
 export function drawStaff(c: Ctx, s: StaffState): Button[] {
   c.fillStyle = 'rgba(2,6,16,0.82)'; c.fillRect(0, 0, W, H);
-  panel(c, 420, 140, 760, 620, '#7fc9ff');
+  panel(c, 420, 125, 760, 660, '#7fc9ff');
   text(c, 'STAFF MENU', W / 2, 210, { size: 48, align: 'center', color: '#ffffff', spacing: 8, glow: '#2ee6ff', glowBlur: 16 });
   text(c, 'cabinet only  -  not shown to players', W / 2, 250, { size: 22, align: 'center', color: '#7fa6c9', spacing: 3, weight: 500 });
   const items: { id: string; label: string; sub: string; accent: string }[] = [
     { id: 'fullscreen', label: s.fullscreen ? 'EXIT FULLSCREEN' : 'ENTER FULLSCREEN', sub: 'or press F', accent: '#2ee6ff' },
     { id: 'mute', label: s.muted ? 'SOUND IS OFF' : 'SOUND IS ON', sub: 'or press M', accent: s.muted ? '#ff8f9d' : '#5dffa6' },
+    { id: 'voice', label: s.voiceEnabled ? 'VOICE ON' : 'VOICE OFF', sub: 'or press V', accent: s.voiceEnabled ? '#5dffa6' : '#ff8f9d' },
     { id: 'export', label: 'EXPORT SCORES (CSV)', sub: 'downloads a file on this device', accent: '#ffd24a' },
     { id: 'clear', label: s.confirmClear ? 'CLICK AGAIN TO CONFIRM WIPE' : 'CLEAR ALL SCORES', sub: s.confirmClear ? 'this cannot be undone' : 'today and all-time on this device', accent: '#ff6b7f' },
     { id: 'map', label: `MAP: ${(s.mapPin ?? 'random').toUpperCase()}`, sub: 'cycle random / yard / quay', accent: '#b78bff' },
@@ -129,10 +131,10 @@ export function drawStaff(c: Ctx, s: StaffState): Button[] {
   ];
   const buttons: Button[] = [];
   items.forEach((it, i) => {
-    const y = 280 + i * 75, x = 470, w = 660, h = 66;
+    const y = 275 + i * 68, x = 470, w = 660, h = 61;
     pill(c, x, y, w, h, 'rgba(255,255,255,0.06)', it.accent, 2, 18);
     text(c, it.label, W / 2, y + 31, { size: 28, align: 'center', color: it.accent, spacing: 3, weight: 700 });
-    text(c, it.sub, W / 2, y + 56, { size: 19, align: 'center', color: '#8db6d8', weight: 500 });
+    text(c, it.sub, W / 2, y + 53, { size: 19, align: 'center', color: '#8db6d8', weight: 500 });
     buttons.push({ id: it.id, x, y, w, h });
   });
   void s.pausedHint;

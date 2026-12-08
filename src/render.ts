@@ -618,11 +618,19 @@ export function drawHud(c: Ctx, round: Round, dispScore: number, time: number, s
     const live = rep.state !== 'gap';
     c.save();
     c.globalAlpha = live ? 1 : 0.35;
-    const bwid = 420;
-    pill(c, W / 2 - bwid / 2, 108, bwid, 62, 'rgba(4,12,26,0.78)', a.color, 3, 31);
-    text(c, 'HOLD', W / 2 - 112, 152, { size: 30, color: '#9fd8ff', spacing: 6, weight: 600, align: 'center' });
     const long = a.label.length > 7;
-    text(c, a.label, W / 2 + (long ? 54 : 38), 156, { size: long ? 34 : 50, color: a.color, spacing: long ? 2 : 5, align: 'center', glow: a.color, glowBlur: 16 });
+    const labelSize = long ? 34 : 50, labelSpacing = long ? 2 : 5;
+    (c as unknown as { letterSpacing: string }).letterSpacing = '0px';
+    c.font = `600 30px ${FONT}`;
+    const holdWidth = c.measureText('HOLD').width + 6 * 4;
+    c.font = `700 ${labelSize}px ${FONT}`;
+    const labelWidth = c.measureText(a.label).width + labelSpacing * a.label.length;
+    const gap = 24, contentWidth = holdWidth + gap + labelWidth;
+    const bwid = Math.max(420, contentWidth + 64);
+    const left = W / 2 - contentWidth / 2;
+    pill(c, W / 2 - bwid / 2, 108, bwid, 62, 'rgba(4,12,26,0.78)', a.color, 3, 31);
+    text(c, 'HOLD', left, 152, { size: 30, color: '#9fd8ff', spacing: 6, weight: 600 });
+    text(c, a.label, left + holdWidth + gap, 156, { size: labelSize, color: a.color, spacing: labelSpacing, glow: a.color, glowBlur: 16 });
     c.restore();
   }
 
