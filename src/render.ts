@@ -1,6 +1,7 @@
-import { ANGLES, H, PEEK_SLIDE, W, peekOffset, type Angle } from './angles';
+import { H, PEEK_SLIDE, W, peekOffset, type Angle } from './angles';
 import { TUNING, type Round } from './engine';
 import type { Fx } from './fx';
+import type { GameMap } from './maps';
 import { mulberry32 } from './rng';
 
 export const FONT = "'Rajdhani', 'Segoe UI', system-ui, sans-serif";
@@ -60,7 +61,7 @@ export function openingPath(c: Ctx, a: Angle) {
 /* Static layers (prerendered once per resize)                         */
 /* ------------------------------------------------------------------ */
 
-function paintBackground(c: Ctx) {
+function paintBackground(c: Ctx, angles: Angle[]) {
   const rng = mulberry32(2026);
   const sky = c.createLinearGradient(0, 0, 0, H);
   sky.addColorStop(0, '#040818');
@@ -127,7 +128,7 @@ function paintBackground(c: Ctx) {
     c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke();
   }
 
-  for (const a of ANGLES) paintStructure(c, a);
+  for (const a of angles) paintStructure(c, a);
 }
 
 function block(c: Ctx, x: number, y: number, w: number, h: number, a: Angle, topRadius = 10) {
@@ -196,8 +197,8 @@ function paintStructure(c: Ctx, a: Angle) {
   c.restore();
 }
 
-function paintForeground(c: Ctx) {
-  for (const a of ANGLES) {
+function paintForeground(c: Ctx, angles: Angle[]) {
+  for (const a of angles) {
     // glowing rim over the opening edge so silhouettes tuck cleanly behind it
     c.save();
     openingPath(c, a);
@@ -206,7 +207,7 @@ function paintForeground(c: Ctx) {
     c.restore();
   }
   // crates in front of the CRATE angle (hide the lower body of the figure)
-  const o = ANGLES[1].open;
+  const o = angles[1].open;
   const crate = (x: number, y: number, w: number, h: number) => {
     const g = c.createLinearGradient(x, y, x, y + h);
     g.addColorStop(0, '#2c4a6e'); g.addColorStop(1, '#162b48');
@@ -225,19 +226,169 @@ function paintForeground(c: Ctx) {
   c.fillStyle = v; c.fillRect(0, 0, W, H);
 }
 
-export interface Layers { bg: HTMLCanvasElement; fg: HTMLCanvasElement }
+function paintQuayBackground(c: Ctx, angles: Angle[]) {
+  const rng = mulberry32(2027);
+  const sky = c.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#030416'); sky.addColorStop(0.55, '#111945'); sky.addColorStop(1, '#071526');
+  c.fillStyle = sky; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 65; i++) {
+    c.fillStyle = `rgba(205,220,255,${0.2 + rng() * 0.5})`;
+    c.beginPath(); c.arc(rng() * W, rng() * 250, 0.4 + rng(), 0, Math.PI * 2); c.fill();
+  }
 
-export function buildLayers(scale: number): Layers {
-  const mk = (paint: (c: Ctx) => void) => {
+  // A distant lighthouse and its fixed sweep in the haze.
+  c.fillStyle = 'rgba(255,221,146,0.07)';
+  c.beginPath(); c.moveTo(1300, 240); c.lineTo(580, 110); c.lineTo(580, 155); c.closePath(); c.fill();
+  c.fillStyle = '#0b132b'; c.fillRect(1288, 205, 24, 95);
+  c.fillStyle = '#ffdb91'; c.fillRect(1291, 202, 18, 8);
+  const beacon = c.createRadialGradient(1300, 206, 2, 1300, 206, 55);
+  beacon.addColorStop(0, 'rgba(255,224,153,0.6)'); beacon.addColorStop(1, 'rgba(255,224,153,0)');
+  c.fillStyle = beacon; c.fillRect(1245, 151, 110, 110);
+
+  // Dark water and a low quay wall behind the warehouse frontage.
+  const water = c.createLinearGradient(0, 600, 0, H);
+  water.addColorStop(0, '#0b2637'); water.addColorStop(1, '#020b18');
+  c.fillStyle = water; c.fillRect(0, 600, W, H - 600);
+  c.fillStyle = '#172d3a'; c.fillRect(0, 645, W, 45);
+  c.fillStyle = '#0a1926'; c.fillRect(0, 682, W, 12);
+
+  // Warehouse panels, seams and crane silhouette.
+  const wall = c.createLinearGradient(0, 260, 0, 690);
+  wall.addColorStop(0, '#1b293e'); wall.addColorStop(1, '#0c1a29');
+  c.fillStyle = wall; c.fillRect(0, 268, W, 385);
+  c.fillStyle = '#101a2d'; c.fillRect(0, 252, W, 18);
+  for (let x = 0; x < W; x += 22) {
+    c.fillStyle = 'rgba(127,170,190,0.07)'; c.fillRect(x, 270, 3, 380);
+    c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(x + 5, 270, 2, 380);
+  }
+  c.strokeStyle = '#080f20'; c.lineWidth = 18;
+  c.beginPath(); c.moveTo(125, 265); c.lineTo(420, 105); c.lineTo(1110, 195); c.stroke();
+  c.lineWidth = 5; c.strokeStyle = '#344153';
+  c.beginPath(); c.moveTo(125, 265); c.lineTo(420, 105); c.lineTo(1110, 195); c.lineTo(420, 155); c.closePath(); c.stroke();
+  for (let x = 450; x < 1050; x += 95) {
+    c.beginPath(); c.moveTo(x, 110 + (x - 420) * 90 / 690); c.lineTo(x + 60, 157 + (x - 420) * 38 / 690); c.stroke();
+  }
+  c.strokeStyle = '#172338'; c.lineWidth = 4;
+  c.beginPath(); c.moveTo(900, 170); c.lineTo(900, 245); c.stroke();
+
+  for (const a of angles) {
+    const o = a.open;
+    // Warm cones and bloom are behind openings and signs.
+    if (a.id === 'lamp' || a.id === 'gangway') {
+      const lx = o.x + o.w / 2, ly = o.y - 100;
+      c.fillStyle = 'rgba(255,190,91,0.075)';
+      c.beginPath(); c.moveTo(lx, ly); c.lineTo(lx - 120, o.y + o.h); c.lineTo(lx + 120, o.y + o.h); c.closePath(); c.fill();
+      const glow = c.createRadialGradient(lx, ly, 2, lx, ly, 80);
+      glow.addColorStop(0, 'rgba(255,210,120,0.6)'); glow.addColorStop(1, 'rgba(255,190,90,0)');
+      c.fillStyle = glow; c.fillRect(lx - 80, ly - 80, 160, 160);
+      c.fillStyle = '#202636'; c.fillRect(lx - 3, ly - 26, 6, 24);
+      c.beginPath(); c.moveTo(lx - 18, ly); c.lineTo(lx - 12, ly - 10); c.lineTo(lx + 12, ly - 10); c.lineTo(lx + 18, ly); c.closePath(); c.fill();
+      c.fillStyle = '#ffdb8d'; c.fillRect(lx - 12, ly, 24, 4);
+    }
+    if (a.id === 'stern') {
+      // The moored hull gives the gate a distinct silhouette.
+      c.fillStyle = '#263446';
+      c.beginPath(); c.moveTo(o.x - 60, o.y - 55); c.lineTo(W, o.y - 55); c.lineTo(W, o.y + o.h + 30); c.lineTo(o.x - 25, o.y + o.h + 30); c.closePath(); c.fill();
+      c.strokeStyle = '#6b8290'; c.lineWidth = 4; c.stroke();
+    } else {
+      c.fillStyle = '#16283a'; c.fillRect(o.x - 18, o.y - 20, o.w + 36, o.h + 35);
+      c.strokeStyle = 'rgba(115,167,184,0.35)'; c.lineWidth = 3; c.strokeRect(o.x - 18, o.y - 20, o.w + 36, o.h + 35);
+    }
+    c.save(); openingPath(c, a); c.clip();
+    const interior = c.createLinearGradient(o.x, o.y, o.x, o.y + o.h);
+    interior.addColorStop(0, '#01040b'); interior.addColorStop(1, '#0b1928');
+    c.fillStyle = interior; c.fillRect(o.x - 2, o.y - 2, o.w + 4, o.h + 4);
+    c.strokeStyle = 'rgba(90,160,185,0.12)'; c.lineWidth = 2;
+    for (let i = 1; i < 5; i++) c.strokeRect(o.x + i * o.w * 0.09, o.y + i * o.h * 0.06, o.w * (1 - i * 0.18), o.h * (1 - i * 0.12));
+    if (a.id === 'gangway') {
+      c.strokeStyle = 'rgba(120,196,205,0.22)';
+      c.beginPath(); c.moveTo(o.x, o.y + o.h); c.lineTo(o.x + o.w / 2, o.y + o.h * 0.7); c.lineTo(o.x + o.w, o.y + o.h); c.stroke();
+    }
+    c.restore();
+    if (a.id === 'hoist') {
+      c.strokeStyle = '#a7b5b4'; c.lineWidth = 5;
+      c.beginPath(); c.moveTo(o.x + o.w / 2, o.y + 3); c.lineTo(o.x + o.w / 2, o.y + 16); c.arc(o.x + o.w / 2 - 5, o.y + 16, 5, 0, Math.PI); c.stroke();
+    }
+    if (a.id === 'stern') {
+      c.save(); c.beginPath(); c.rect(o.x - 8, o.y - 20, o.w + 16, 13); c.clip();
+      c.fillStyle = '#151820'; c.fillRect(o.x - 8, o.y - 20, o.w + 16, 13);
+      c.fillStyle = '#ff8a4a';
+      for (let x = o.x - 25; x < o.x + o.w + 25; x += 32) {
+        c.beginPath(); c.moveTo(x, o.y - 7); c.lineTo(x + 12, o.y - 7); c.lineTo(x + 25, o.y - 20); c.lineTo(x + 13, o.y - 20); c.closePath(); c.fill();
+      }
+      c.restore();
+    }
+  }
+}
+
+function paintQuayWater(c: Ctx, angles: Angle[]) {
+  const rng = mulberry32(3042);
+  for (const a of angles) {
+    const x = a.open.x + a.open.w / 2;
+    c.fillStyle = a.color;
+    for (let i = 0; i < 18; i++) {
+      c.globalAlpha = 0.03 + rng() * 0.1;
+      c.fillRect(x + (rng() - 0.5) * 90, 48 + rng() * 150, 2 + rng() * 5, 4 + rng() * 23);
+    }
+  }
+  c.globalAlpha = 1;
+}
+
+function paintQuayForeground(c: Ctx, angles: Angle[]) {
+  for (const a of angles) {
+    c.save(); openingPath(c, a);
+    c.lineWidth = 9; c.strokeStyle = '#06101c'; c.stroke();
+    c.lineWidth = 3.5; c.strokeStyle = a.color; c.globalAlpha = 0.85; c.shadowColor = a.color; c.shadowBlur = 14; c.stroke(); c.restore();
+  }
+  const cratewalk = angles.find((a) => a.id === 'cratewalk');
+  if (cratewalk) {
+    const o = cratewalk.open;
+    const crate = (x: number, y: number, w: number, h: number) => {
+      c.fillStyle = '#283b45'; c.fillRect(x, y, w, h);
+      c.strokeStyle = '#668176'; c.lineWidth = 3; c.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+      c.strokeStyle = 'rgba(118,164,143,0.3)'; c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y + h); c.moveTo(x + w, y); c.lineTo(x, y + h); c.stroke();
+    };
+    crate(o.x - 85, o.y - 12, 82, o.h + 28);
+    crate(o.x + o.w + 3, o.y - 30, 75, o.h + 46);
+    crate(o.x + 5, o.y + o.h - 18, o.w - 10, 34);
+  }
+  // Wet boards and reflections across the near edge of the pier.
+  const pier = c.createLinearGradient(0, 795, 0, H);
+  pier.addColorStop(0, '#1a3039'); pier.addColorStop(1, '#08121d');
+  c.fillStyle = pier; c.fillRect(0, 795, W, H - 795);
+  c.strokeStyle = 'rgba(121,188,198,0.18)'; c.lineWidth = 2;
+  for (let y = 800; y < H; y += 24) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+  for (let x = 0; x < W; x += 160) { c.beginPath(); c.moveTo(x, 795); c.lineTo(x - 20, H); c.stroke(); }
+  // Coiled rope and two bollards.
+  c.strokeStyle = '#9b947a'; c.lineWidth = 5;
+  for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(530, 833, 48 - i * 11, 16 - i * 3, -0.15, 0, Math.PI * 2); c.stroke(); }
+  for (const x of [180, 1380]) {
+    c.fillStyle = '#0a1119'; c.beginPath(); c.roundRect(x - 20, 793, 40, 48, 8); c.fill();
+    c.fillStyle = '#415762'; c.beginPath(); c.ellipse(x, 793, 23, 8, 0, 0, Math.PI * 2); c.fill();
+  }
+  const v = c.createRadialGradient(W / 2, H / 2, 380, W / 2, H / 2, 980);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,4,12,0.7)');
+  c.fillStyle = v; c.fillRect(0, 0, W, H);
+}
+
+export interface Layers { bg: HTMLCanvasElement; fg: HTMLCanvasElement; water?: HTMLCanvasElement }
+
+export function buildLayers(scale: number, map: GameMap): Layers {
+  const mk = (paint: (c: Ctx) => void, height = H) => {
     const cv = document.createElement('canvas');
     cv.width = Math.round(W * scale);
-    cv.height = Math.round(H * scale);
+    cv.height = Math.round(height * scale);
     const c = cv.getContext('2d')!;
     c.scale(scale, scale);
     paint(c);
     return cv;
   };
-  return { bg: mk(paintBackground), fg: mk(paintForeground) };
+  if (map.id === 'quay') return {
+    bg: mk((c) => paintQuayBackground(c, map.angles)),
+    fg: mk((c) => paintQuayForeground(c, map.angles)),
+    water: mk((c) => paintQuayWater(c, map.angles), H - 650),
+  };
+  return { bg: mk((c) => paintBackground(c, map.angles)), fg: mk((c) => paintForeground(c, map.angles)) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -254,7 +405,8 @@ function drawSign(c: Ctx, a: Angle, active: boolean, t: number) {
   if (active) {
     c.save(); c.globalAlpha = 0.18 + 0.14 * pulse; c.fillStyle = a.color; c.beginPath(); c.roundRect(x, y, w, h, 8); c.fill(); c.restore();
   }
-  text(c, a.label, a.sign.x, a.sign.y + 8.5, { size: 25, weight: 700, color: active ? '#ffffff' : a.color, align: 'center', spacing: 3.5, alpha: active ? 1 : 0.62, glow: active ? a.color : undefined, glowBlur: 14 });
+  const long = a.label.length > 7;
+  text(c, a.label, a.sign.x, a.sign.y + 8.5, { size: long ? 19 : 25, weight: 700, color: active ? '#ffffff' : a.color, align: 'center', spacing: long ? 1.5 : 3.5, alpha: active ? 1 : 0.62, glow: active ? a.color : undefined, glowBlur: 14 });
 }
 
 function drawFigure(c: Ctx, a: Angle, dx: number, kind: 'enemy' | 'ally', alpha = 1, t = 0) {
@@ -309,17 +461,22 @@ export interface DrawOpts {
 
 export function drawScene(c: Ctx, o: DrawOpts) {
   const { round, layers, fx, time } = o;
+  const angles = round.map.angles;
   c.drawImage(layers.bg, 0, 0, W, H);
+  if (layers.water) {
+    c.save(); c.globalAlpha = 0.7 + 0.3 * Math.sin(time * 1.3);
+    c.drawImage(layers.water, 0, 650, W, H - 650); c.restore();
+  }
 
   c.save();
   if (fx.shake > 0) c.translate((Math.random() - 0.5) * fx.shake * 16, (Math.random() - 0.5) * fx.shake * 16);
 
   const rep = round.rep;
-  for (let i = 0; i < ANGLES.length; i++) drawSign(c, ANGLES[i], i === rep.angleIdx && rep.state !== 'gap', time);
+  for (let i = 0; i < angles.length; i++) drawSign(c, angles[i], i === rep.angleIdx && rep.state !== 'gap', time);
 
   // figures
   if (round.allyVisible() && rep.allyIdx !== null) {
-    const a = ANGLES[rep.allyIdx];
+    const a = angles[rep.allyIdx];
     const e = rep.t - rep.allyAt;
     const dur = TUNING.allyDur;
     const fade = Math.min(1, e / 0.12, (dur - e) / 0.12);
@@ -327,17 +484,17 @@ export function drawScene(c: Ctx, o: DrawOpts) {
     text(c, 'ALLY', a.head.x, a.open.y - 12, { size: 26, color: '#43ffa5', align: 'center', glow: '#43ffa5', spacing: 3, alpha: Math.max(0, fade) });
   }
   if (rep.state === 'peek') {
-    const a = ANGLES[rep.angleIdx];
+    const a = angles[rep.angleIdx];
     drawFigure(c, a, peekOffset(a, rep.t - rep.peekAt), 'enemy', 1, time);
   } else if (rep.state === 'gap' && rep.result === 'hit' && rep.hitAt) {
-    const a = ANGLES[rep.angleIdx];
+    const a = angles[rep.angleIdx];
     const k = Math.max(0, rep.gapT / TUNING.gap);
     // slump out of view
     c.save(); c.translate(0, (1 - k) * 90);
     drawFigure(c, a, 0, 'enemy', k, time);
     c.restore();
   } else if (rep.state === 'gap' && rep.result === 'timeout') {
-    const a = ANGLES[rep.angleIdx];
+    const a = angles[rep.angleIdx];
     const k = Math.max(0, rep.gapT / TUNING.gap);
     drawFigure(c, a, -a.peekFrom * (1 - k) * a.bodyW * 0.9, 'enemy', k * 0.8, time);
   }
@@ -346,7 +503,7 @@ export function drawScene(c: Ctx, o: DrawOpts) {
 
   // lock marker on the called angle
   if (o.showAim && rep.state === 'call') {
-    const a = ANGLES[rep.angleIdx];
+    const a = angles[rep.angleIdx];
     const r = a.hitR * TUNING.lockZone;
     const al = rep.markerAlpha;
     c.save();
@@ -453,17 +610,19 @@ export function drawHud(c: Ctx, round: Round, dispScore: number, time: number, s
     pill(c, W - 136, 108, 80, 6, 'rgba(255,255,255,0.14)');
     pill(c, W - 136, 108, Math.max(6, 80 * p), 6, chipCol);
   }
+  text(c, round.map.name.toUpperCase(), W - 56, 150, { size: 20, color: '#7fc9ff', spacing: 2, align: 'right', weight: 600 });
 
   // callout banner
   if (rep.state !== 'gap' || rep.result) {
-    const a = ANGLES[rep.angleIdx];
+    const a = round.map.angles[rep.angleIdx];
     const live = rep.state !== 'gap';
     c.save();
     c.globalAlpha = live ? 1 : 0.35;
     const bwid = 420;
     pill(c, W / 2 - bwid / 2, 108, bwid, 62, 'rgba(4,12,26,0.78)', a.color, 3, 31);
     text(c, 'HOLD', W / 2 - 112, 152, { size: 30, color: '#9fd8ff', spacing: 6, weight: 600, align: 'center' });
-    text(c, a.label, W / 2 + 38, 156, { size: 50, color: a.color, spacing: 5, align: 'center', glow: a.color, glowBlur: 16 });
+    const long = a.label.length > 7;
+    text(c, a.label, W / 2 + (long ? 54 : 38), 156, { size: long ? 34 : 50, color: a.color, spacing: long ? 2 : 5, align: 'center', glow: a.color, glowBlur: 16 });
     c.restore();
   }
 

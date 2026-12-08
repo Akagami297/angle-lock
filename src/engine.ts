@@ -1,4 +1,5 @@
-import { ANGLES, dist, peekOffset } from './angles';
+import { dist, peekOffset } from './angles';
+import { selectMap, type GameMap } from './maps';
 import { mulberry32, type Rng } from './rng';
 
 /** All tuning knobs in one place so the booth feel can be adjusted quickly. */
@@ -105,6 +106,7 @@ export function titleFor(score: number): { name: string; color: string } {
 
 export class Round {
   readonly duration: number;
+  readonly map: GameMap;
   time = 0;
   score = 0;
   streak = 0;
@@ -120,8 +122,9 @@ export class Round {
   private recent: number[] = [];
   private pending: GameEvent[] = [];
 
-  constructor(opts: { duration: number; seed: number }) {
+  constructor(opts: { duration: number; seed: number; map?: GameMap }) {
     this.duration = opts.duration;
+    this.map = opts.map ?? selectMap(opts.seed);
     this.rng = mulberry32(opts.seed);
     this.rep = this.newRep();
   }
@@ -135,7 +138,7 @@ export class Round {
 
   private newRep(): Rep {
     const idx = this.repCount++;
-    const choices = ANGLES.map((_, i) => i).filter((i) => !this.recent.includes(i));
+    const choices = this.map.angles.map((_, i) => i).filter((i) => !this.recent.includes(i));
     const angleIdx = choices[Math.floor(this.rng() * choices.length)];
     this.recent.push(angleIdx);
     if (this.recent.length > 2) this.recent.shift();
@@ -147,7 +150,7 @@ export class Round {
     let allyIdx: number | null = null;
     let allyAt = 0;
     if (idx >= TUNING.allyFromRep && this.rng() < TUNING.allyChance) {
-      const others = ANGLES.map((_, i) => i).filter((i) => i !== angleIdx);
+      const others = this.map.angles.map((_, i) => i).filter((i) => i !== angleIdx);
       allyIdx = others[Math.floor(this.rng() * others.length)];
       allyAt = 0.15 + this.rng() * Math.max(0.01, peekAt - TUNING.allyDur - 0.35);
     }
@@ -180,7 +183,7 @@ export class Round {
       return ev;
     }
     const r = this.rep;
-    const a = ANGLES[r.angleIdx];
+    const a = this.map.angles[r.angleIdx];
     if (r.state === 'call') {
       r.t += dt;
       const d = dist(p.x, p.y, a.head.x, a.head.y);
@@ -230,12 +233,12 @@ export class Round {
     this.stats.shots++;
     const ev: GameEvent[] = [{ type: 'shot', x: p.x, y: p.y }];
     const r = this.rep;
-    const a = ANGLES[r.angleIdx];
+    const a = this.map.angles[r.angleIdx];
     const T = TUNING.pts;
 
     if (r.state === 'call') {
       if (this.allyVisible()) {
-        const ally = ANGLES[r.allyIdx!];
+        const ally = this.map.angles[r.allyIdx!];
         const hx = ally.head.x;
         const hy = ally.head.y;
         const onHead = dist(p.x, p.y, hx, hy) <= ally.hitR;

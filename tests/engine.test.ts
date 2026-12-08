@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ANGLES, peekOffset } from '../src/angles';
+import { peekOffset } from '../src/angles';
 import { Round, TUNING, titleFor, type GameEvent } from '../src/engine';
+import { MAPS, type GameMap } from '../src/maps';
 
-const head = (r: Round) => ANGLES[r.rep.angleIdx].head;
+const head = (r: Round) => r.map.angles[r.rep.angleIdx].head;
 
 /** Drive a round with a perfect bot: pre-aim, wait for the peek, shoot after `rt` seconds. */
-function playPerfect(seed: number, duration = 30, rt = 0.2) {
-  const r = new Round({ duration, seed });
+function playPerfect(seed: number, duration = 30, rt = 0.2, map?: GameMap) {
+  const r = new Round({ duration, seed, map });
   const events: GameEvent[] = [];
   const p = { x: 800, y: 450 };
   let guard = 0;
@@ -33,6 +34,19 @@ describe('engine', () => {
     expect(events.filter((e) => e.type === 'hit').length).toBe(r.stats.headshots);
   });
 
+  it('perfect pre-aim bot scores headshots on a pinned quay round', () => {
+    const { r, events } = playPerfect(42, 30, 0.2, MAPS.quay);
+    expect(r.map).toBe(MAPS.quay);
+    expect(r.over).toBe(true);
+    expect(r.stats.headshots).toBeGreaterThan(8);
+    expect(r.stats.misses).toBe(0);
+    expect(r.stats.early).toBe(0);
+    expect(r.stats.preAims).toBe(r.stats.enemyPeeks);
+    expect(r.stats.bestStreak).toBeGreaterThan(8);
+    expect(r.score).toBeGreaterThan(3000);
+    expect(events.filter((e) => e.type === 'hit').length).toBe(r.stats.headshots);
+  });
+
   it('is deterministic for a seed', () => {
     const a = playPerfect(42);
     const b = playPerfect(42);
@@ -43,6 +57,15 @@ describe('engine', () => {
     // Different seeds produce a different call sequence (scores can still tie).
     expect(a.events.filter((e) => e.type === 'call').map((e) => e.type === 'call' ? e.angle : -1))
       .not.toEqual(c.events.filter((e) => e.type === 'call').map((e) => e.type === 'call' ? e.angle : -1));
+  });
+
+  it.each(Object.values(MAPS))('is deterministic for a seed on $name', (map) => {
+    const a = playPerfect(42, 30, 0.2, map);
+    const b = playPerfect(42, 30, 0.2, map);
+    expect(a.r.map).toBe(map);
+    expect(a.r.score).toBe(b.r.score);
+    expect(a.r.stats).toEqual(b.r.stats);
+    expect(a.events).toEqual(b.events);
   });
 
   it('never calls the same angle twice in a row', () => {
@@ -95,17 +118,17 @@ describe('engine', () => {
     expect(r.stats.timeouts).toBeGreaterThan(0);
   });
 
-  it('shooting the decoy ally costs points and breaks the streak', () => {
+  it.each(Object.values(MAPS))('shooting the decoy ally on $name costs points and breaks the streak', (map) => {
     // find a seed whose early reps include an ally
     for (let seed = 1; seed < 200; seed++) {
-      const r = new Round({ duration: 120, seed });
+      const r = new Round({ duration: 120, seed, map });
       r.score = 1000;
       r.streak = 6;
       let found = false;
       for (let i = 0; i < 60 * 40 && !found; i++) {
         r.update(1 / 60, { x: 0, y: 0 });
         if (r.allyVisible()) {
-          const ally = ANGLES[r.rep.allyIdx!];
+          const ally = r.map.angles[r.rep.allyIdx!];
           const ev = r.fire({ x: ally.head.x, y: ally.head.y });
           expect(ev.some((e) => e.type === 'friendly')).toBe(true);
           expect(r.score).toBe(1000 + TUNING.pts.friendly);
@@ -119,9 +142,11 @@ describe('engine', () => {
   });
 
   it('peek slide-in ends exactly on the head spot', () => {
-    for (const a of ANGLES) {
-      expect(peekOffset(a, 0)).not.toBe(0);
-      expect(Math.abs(peekOffset(a, 1))).toBe(0);
+    for (const map of Object.values(MAPS)) {
+      for (const a of map.angles) {
+        expect(peekOffset(a, 0)).not.toBe(0);
+        expect(Math.abs(peekOffset(a, 1))).toBe(0);
+      }
     }
   });
 

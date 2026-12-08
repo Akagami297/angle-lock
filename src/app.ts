@@ -1,8 +1,9 @@
-import { ANGLES, H, W, dist } from './angles';
+import { H, W, dist } from './angles';
 import { Sfx } from './audio';
 import { CFG } from './config';
 import { Round, titleFor, type GameEvent, type Summary } from './engine';
 import { Fx } from './fx';
+import { MAPS, selectMap, type MapId } from './maps';
 import { buildLayers, drawCrosshair, drawHud, drawScene, text, type Layers } from './render';
 import {
   drawAttract, drawBoard, drawCountdown, drawEnding, drawResults, drawStaff, inBtn, type Button,
@@ -21,7 +22,8 @@ export class App {
   pointer = { x: W / 2, y: H / 2 };
   private pointerSeen = false;
   private fx = new Fx();
-  private layers!: Layers;
+  private layers!: Record<MapId, Layers>;
+  private mapPin: MapId | null = CFG.map;
   private scale = 1;
   private ctx: CanvasRenderingContext2D;
   private time = 0;
@@ -83,7 +85,10 @@ export class App {
     this.scale = Math.min(2, Math.max(0.75, (cssW * dpr) / W));
     this.canvas.width = Math.round(W * this.scale);
     this.canvas.height = Math.round(H * this.scale);
-    this.layers = buildLayers(this.scale);
+    this.layers = {
+      yard: buildLayers(this.scale, MAPS.yard),
+      quay: buildLayers(this.scale, MAPS.quay),
+    };
   }
 
   private newSeed(): number {
@@ -152,6 +157,7 @@ export class App {
       case 'attract': {
         const b = this.buttons.find((bb) => inBtn(bb, x, y));
         if (b?.id === 'staff') { this.openStaff(); return; }
+        if (b?.id === 'map') { this.cycleMap(); return; }
         this.startGame();
         break;
       }
@@ -173,6 +179,7 @@ export class App {
     if (id === 'close') { this.closeStaff(); return; }
     if (id === 'fullscreen') { this.toggleFullscreen(); return; }
     if (id === 'mute') { this.sfx.muted = !this.sfx.muted; return; }
+    if (id === 'map') { this.cycleMap(); return; }
     if (id === 'export') { this.exportScores(); return; }
     if (id === 'clear') {
       if (!this.staffConfirm) { this.staffConfirm = true; return; }
@@ -232,8 +239,13 @@ export class App {
 
   /* ---------------------------------------------------------- game flow */
 
+  private cycleMap() {
+    this.mapPin = this.mapPin === null ? 'yard' : this.mapPin === 'yard' ? 'quay' : null;
+  }
+
   private startGame() {
-    this.round = new Round({ duration: CFG.roundSeconds, seed: this.newSeed() });
+    const seed = this.newSeed();
+    this.round = new Round({ duration: CFG.roundSeconds, seed, map: selectMap(seed, this.mapPin) });
     // Drain the first-rep "call" event so countdown doesn't announce it early.
     this.round.update(0, this.pointer);
     this.fx.clear();
@@ -385,7 +397,7 @@ export class App {
           if (!silent) this.sfx.bad();
           break;
         case 'timeout': {
-          const a = ANGLES[e.angle];
+          const a = (silent ? this.demo : this.round!).map.angles[e.angle];
           this.fx.floater(a.head.x, a.head.y - 60, 'TOO SLOW', '#9db9d6', 36);
           if (!silent) this.sfx.miss();
           break;
@@ -409,7 +421,7 @@ export class App {
       b.rt = 0.17 + Math.random() * 0.12;
       b.shot = false;
     }
-    const a = ANGLES[rep.angleIdx];
+    const a = r.map.angles[rep.angleIdx];
     const tx = a.head.x + b.jx, ty = a.head.y + b.jy;
     const k = 1 - Math.exp(-dt * (rep.state === 'call' ? 6 : 12));
     b.x += (tx - b.x) * k;
@@ -497,25 +509,26 @@ export class App {
     const showPointer = this.pointerSeen && (this.mode === 'play' || this.mode === 'countdown' || this.mode === 'ending');
 
     if (this.mode === 'attract') {
-      drawScene(c, { round: this.demo, layers: this.layers, fx: this.fx, time: this.time, pointer: null, showAim: true });
+      drawScene(c, { round: this.demo, layers: this.layers[this.demo.map.id], fx: this.fx, time: this.time, pointer: null, showAim: true });
       drawCrosshair(c, this.bot.x, this.bot.y, this.demo, this.fx.kick);
-      this.buttons = drawAttract(c, this.time, this.store.top(5, 'today'), this.sfx.muted, this.store.todayChampion());
+      this.buttons = drawAttract(c, this.time, this.store.top(5, 'today'), this.sfx.muted, this.store.todayChampion(), this.mapPin);
       return;
     }
 
     if (this.mode === 'staff') {
-      drawScene(c, { round: this.demo, layers: this.layers, fx: this.fx, time: this.time, pointer: null, showAim: true });
+      drawScene(c, { round: this.demo, layers: this.layers[this.demo.map.id], fx: this.fx, time: this.time, pointer: null, showAim: true });
       this.buttons = drawStaff(c, {
         muted: this.sfx.muted,
         fullscreen: !!document.fullscreenElement,
         confirmClear: this.staffConfirm,
         pausedHint: this.paused,
+        mapPin: this.mapPin,
       });
       return;
     }
 
     const r = this.round!;
-    drawScene(c, { round: r, layers: this.layers, fx: this.fx, time: this.time, pointer: this.pointer, showAim: this.mode !== 'results' && this.mode !== 'board' });
+    drawScene(c, { round: r, layers: this.layers[r.map.id], fx: this.fx, time: this.time, pointer: this.pointer, showAim: this.mode !== 'results' && this.mode !== 'board' });
     if (this.mode === 'play' || this.mode === 'countdown' || this.mode === 'ending') {
       drawHud(c, r, this.dispScore, this.time, this.mode === 'play' && r.rep.idx < this.hintReps);
       if (showPointer) drawCrosshair(c, this.pointer.x, this.pointer.y, this.mode === 'play' ? r : null, this.fx.kick);
@@ -550,6 +563,8 @@ export class App {
     const rect = this.canvas.getBoundingClientRect();
     return {
       mode: this.mode,
+      map: r?.map.id ?? null,
+      mapPin: this.mapPin,
       score: r?.score ?? 0,
       streak: r?.streak ?? 0,
       timeLeft: r?.timeLeft ?? 0,
@@ -559,12 +574,12 @@ export class App {
       title: this.summary ? titleFor(this.summary.score).name : null,
       canvas: { x: rect.left, y: rect.top, w: rect.width, h: rect.height },
       rep: rep && r ? {
-        idx: rep.idx, state: rep.state, angle: rep.angleIdx, head: ANGLES[rep.angleIdx].head,
-        hitR: ANGLES[rep.angleIdx].hitR, allyVisible: r.allyVisible(), locked: rep.locked,
+        idx: rep.idx, state: rep.state, angle: rep.angleIdx, head: r.map.angles[rep.angleIdx].head,
+        hitR: r.map.angles[rep.angleIdx].hitR, allyVisible: r.allyVisible(), locked: rep.locked,
         sincePeek: rep.state === 'peek' ? rep.t - rep.peekAt : null,
       } : null,
       demo: { state: this.demo.rep.state, angle: this.demo.rep.angleIdx },
-      pointerDist: rep ? dist(this.pointer.x, this.pointer.y, ANGLES[rep.angleIdx].head.x, ANGLES[rep.angleIdx].head.y) : null,
+      pointerDist: rep && r ? dist(this.pointer.x, this.pointer.y, r.map.angles[rep.angleIdx].head.x, r.map.angles[rep.angleIdx].head.y) : null,
       paused: this.paused,
       champion: this.store.todayChampion()?.name ?? null,
     };

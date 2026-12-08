@@ -38,7 +38,8 @@ async function until(page, pred, timeout = 30000, label = '') {
 }
 const toScreen = (s, x, y) => ({ x: s.canvas.x + (x / 1600) * s.canvas.w, y: s.canvas.y + (y / 900) * s.canvas.h });
 
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore', detached: false });
+const vite = new URL('../node_modules/vite/bin/vite.js', import.meta.url).pathname;
+const server = spawn(process.execPath, [vite, 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore', detached: false });
 let browser;
 try {
   await waitForServer();
@@ -70,12 +71,18 @@ try {
   check('TV board renders existing scores offline', (await tv.locator('#today .row .nm').first().textContent()) === 'KAI');
 
   /* ---- 1. attract screen ---- */
-  await game.goto(`${BASE}/?debug=1&round=${process.env.FULL ? 90 : 18}&seed=7&countdown=1&idle=60&resultIdle=60&boardIdle=60`);
+  await game.goto(`${BASE}/?debug=1&round=${process.env.FULL ? 90 : 18}&seed=8&countdown=1&idle=60&resultIdle=60&boardIdle=60`);
   await game.bringToFront();
   await game.waitForFunction(() => window.__al);
   let s = await until(game, (x) => x.mode === 'attract' && x.demo.state === 'peek', 20000, 'demo peek');
   await game.screenshot({ path: SHOTS + '01-attract.png' });
   check('attract loop shows the self-playing demo', s.mode === 'attract');
+  const attractMap = toScreen(s, 243, 34);
+  for (const pin of ['yard', 'quay', null]) {
+    await game.mouse.click(attractMap.x, attractMap.y);
+    s = await snap(game);
+    check('attract map selector cycles without starting', s.mode === 'attract' && s.mapPin === pin, `pin=${s.mapPin}`);
+  }
 
   /* ---- 2. play a real round with the real mouse ---- */
   await game.mouse.move(800, 450);
@@ -84,6 +91,7 @@ try {
   check('click starts the countdown', s.mode === 'countdown');
   s = await until(game, (x) => x.mode === 'play', 5000, 'play');
   check('round begins after countdown', s.mode === 'play');
+  check('unpinned even seed selects yard', s.map === 'yard', `map=${s.map}`);
 
   let earlyDone = false, peekShot = false, hitShot = false, liveChecked = false;
   let playing = true;
@@ -229,6 +237,21 @@ try {
   await game.mouse.click(staffPos.x, staffPos.y);
   s = await until(game, (x) => x.mode === 'staff', 2000, 'staff menu');
   check('STAFF button opens the on-screen staff menu', s.mode === 'staff');
+  await sleep(100); // allow the staff buttons to be drawn
+  const mapPos = toScreen(s, 800, 280 + 4 * 75 + 33);
+  const pins = [s.mapPin];
+  for (let i = 0; i < 4; i++) {
+    await game.mouse.click(mapPos.x, mapPos.y);
+    pins.push((await snap(game)).mapPin);
+  }
+  check('staff map option cycles random / yard / quay', pins.every((p, i) => p === [null, 'yard', 'quay', null, 'yard'][i]), `pins=${pins.map((p) => String(p)).join(' -> ')}`);
+  const closePos = toScreen(s, 800, 280 + 5 * 75 + 33);
+  await game.mouse.click(closePos.x, closePos.y);
+  s = await until(game, (x) => x.mode === 'attract', 2000, 'staff close button');
+  check('staff CLOSE button returns to attract', s.mode === 'attract');
+  await sleep(100); // allow the attract buttons to be drawn
+  await game.mouse.click(staffPos.x, staffPos.y);
+  await until(game, (x) => x.mode === 'staff', 2000, 'staff menu again');
   await game.keyboard.press('Escape');
   s = await snap(game);
   check('Esc closes the staff menu back to attract', s.mode === 'attract');
@@ -236,7 +259,8 @@ try {
   check('daily champion is surfaced on attract', s.champion === expectedChamp && !!s.champion, `champion=${s.champion} expected=${expectedChamp}`);
 
   await game.mouse.click(800, 450);
-  await until(game, (x) => x.mode === 'play', 4000, 'pause play');
+  s = await until(game, (x) => x.mode === 'play', 4000, 'pause play');
+  check('staff map selection applies to the next round', s.map === 'yard', `map=${s.map}`);
   await game.evaluate(() => window.__al.setPaused(true));
   const left1 = (await snap(game)).timeLeft;
   await sleep(2000);
@@ -247,6 +271,26 @@ try {
   await sleep(2000);
   s = await snap(game);
   check('after unpause, walk-away idle still works', s.mode === 'attract', `mode=${s.mode}`);
+
+  /* ---- 9. quay: pinned map and headshots ---- */
+  await game.goto(`${BASE}/?debug=1&map=quay&round=10&seed=8&countdown=0.5&idle=60`);
+  await game.waitForFunction(() => window.__al);
+  await game.mouse.click(800, 450);
+  s = await until(game, (x) => x.mode === 'play', 4000, 'quay play');
+  check('quay: debug snapshot reports the pinned map', s.map === 'quay', `map=${s.map}`);
+  for (;;) {
+    s = await snap(game);
+    if (s.mode !== 'play') break;
+    const r = s.rep;
+    if (r?.state === 'call' || r?.state === 'peek') {
+      const p = toScreen(s, r.head.x, r.head.y);
+      await game.mouse.move(p.x, p.y);
+      if (r.state === 'peek' && r.sincePeek > 0.22) await game.mouse.click(p.x, p.y);
+    }
+    await sleep(10);
+  }
+  const qsum = (await until(game, (x) => x.mode === 'results', 5000, 'quay results')).summary;
+  check('quay: headshots land', qsum.headshots >= 2, `${qsum.headshots}/${qsum.peeks}, score=${qsum.score}`);
 
   check('no page errors / console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {

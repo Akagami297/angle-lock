@@ -13,7 +13,7 @@ Unofficial fan-made prototype. All art, names, layout and sounds are original; t
 
 ## How it plays (no tutorial needed)
 
-1. **LISTEN** - a callout names one of five angles on an original courtyard ("Halcyon Yard"): `ARCH`, `CRATE`, `SPIRE`, `PIPE`, `DOCK`. The sign lights up.
+1. **LISTEN** - a callout names one of five angles on an original map. Halcyon Yard: `ARCH`, `CRATE`, `SPIRE`, `PIPE`, `DOCK`; Night Quay: `LAMP`, `CRATEWALK`, `HOIST`, `GANGWAY`, `STERN`. The sign lights up.
 2. **LOCK** - park your crosshair on the glowing mark. Hold it for 0.2 s to get `LOCKED`.
 3. **FIRE** - a figure peeks. Click its head the instant it shows. Pre-aiming + speed = big points.
 
@@ -25,7 +25,7 @@ Controls: **mouse / pen** - move to aim, click to fire. **Touch** - hold a finge
 
 attract (self-playing demo + today's top 5 + a *TO BEAT TODAY* banner) -> 3-2-1 -> 90 s round -> results (title, points, headshots, pre-aims, avg reaction, best streak) -> 3-character tag entry (physical keyboard **or** on-screen keys) -> leaderboard -> *Play again* / auto-reset.
 
-Auto-reset rules (all configurable, see below): walk away mid-round for 20 s -> back to attract; results screen untouched for 25 s -> back to attract (the score is auto-saved as `---` only if it makes today's top 10); leaderboard untouched for 12 s -> attract. `Esc` is a staff "reset now". Hiding the tab (or the cabinet monitor sleeping) **pauses** the clock and the idle timer so a backgrounded game does not expire. A `STAFF` button on attract (also `Shift+S` / backtick off-round) opens an on-screen menu: fullscreen, mute, export CSV, clear scores. Add `?kiosk=1` to request fullscreen on the first Play gesture. The cabinet also tries to take a screen wake lock during a round.
+Auto-reset rules (all configurable, see below): walk away mid-round for 20 s -> back to attract; results screen untouched for 25 s -> back to attract (the score is auto-saved as `---` only if it makes today's top 10); leaderboard untouched for 12 s -> attract. `Esc` is a staff "reset now". Hiding the tab (or the cabinet monitor sleeping) **pauses** the clock and the idle timer so a backgrounded game does not expire. A `STAFF` button on attract (also `Shift+S` / backtick off-round) opens an on-screen menu: fullscreen, mute, export CSV, clear scores, and map selection. The attract map button also cycles random / Yard / Quay. Add `?kiosk=1` to request fullscreen on the first Play gesture. The cabinet also tries to take a screen wake lock during a round.
 
 ## Second screen (offline)
 
@@ -65,7 +65,8 @@ Every push to `main` runs `.github/workflows/pages.yml`: `npm ci`, unit tests, t
 | `idle` | 20 | walk-away seconds during a round |
 | `resultIdle` | 25 | seconds on results before auto-reset |
 | `boardIdle` | 12 | seconds on the leaderboard before auto-reset |
-| `seed` | random | fixed seed for a repeatable sequence of calls |
+| `seed` | random | fixed seed for a repeatable map and sequence of calls |
+| `map` | random | pin `yard` or `quay` (the attract or staff map selector can change it) |
 | `debug` | off | exposes `window.__al.snapshot()` and `window.__al.setPaused()` (used by the e2e test) |
 | `kiosk` | off | request fullscreen on the first Play gesture |
 
@@ -73,8 +74,9 @@ Every push to `main` runs `.github/workflows/pages.yml`: `npm ci`, unit tests, t
 
 ```
 src/engine.ts    pure game logic: calls, peeks, allies, scoring, tuning knobs (unit tested)
-src/angles.ts    the five angles: geometry, head spots, hit radii
-src/render.ts    canvas scene, HUD, crosshair (static layers pre-rendered per resize)
+src/angles.ts    both five-angle layouts: geometry, head spots, hit radii
+src/maps.ts      map registry and deterministic selection
+src/render.ts    map-specific canvas scenes, HUD, crosshair (static layers pre-rendered per resize)
 src/screens.ts   attract / countdown / results / leaderboard / staff menu
 src/app.ts       state machine, input (mouse/touch/keys), auto-reset, hidden-tab pause, kiosk, staff menu
 src/storage.ts   localStorage scores + BroadcastChannel/storage sync, CSV export, quota eviction
@@ -92,7 +94,7 @@ Headshot = 100 + up to 100 speed bonus (full at <=250 ms, zero at 700 ms) + 50 i
 
 ## Status
 
-Playable booth prototype, second pass (playtest tuning + cabinet hardening). JetBrains tools are installed on the work box but not yet signed in — see [docs/JETBRAINS.md](docs/JETBRAINS.md). The second-map plan is in [docs/MAP2.md](docs/MAP2.md). See [TODO.md](TODO.md) and [AI_SHOWCASE.md](AI_SHOWCASE.md) for the honest tool-usage log.
+Playable booth prototype with two original maps, playtest tuning and cabinet hardening. The second-map design is in [docs/MAP2.md](docs/MAP2.md). See [TODO.md](TODO.md) and [AI_SHOWCASE.md](AI_SHOWCASE.md) for the honest tool-usage log.
 
 ## License
 

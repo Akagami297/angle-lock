@@ -1,5 +1,6 @@
 import { H, W } from './angles';
 import { titleFor, type Summary } from './engine';
+import type { MapId } from './maps';
 import { fmtScore, pill, text } from './render';
 import type { ScoreEntry } from './storage';
 
@@ -42,7 +43,7 @@ export function drawBoardList(c: Ctx, entries: ScoreEntry[], x: number, y: numbe
 
 /* ---------------------------------------------------------------- attract */
 
-export function drawAttract(c: Ctx, time: number, top: ScoreEntry[], muted: boolean, champion: ScoreEntry | null): Button[] {
+export function drawAttract(c: Ctx, time: number, top: ScoreEntry[], muted: boolean, champion: ScoreEntry | null, mapPin: MapId | null): Button[] {
   // dim the floor + top so the UI is readable but the demo scene stays vivid
   const bot = c.createLinearGradient(0, 560, 0, H);
   bot.addColorStop(0, 'rgba(2,6,16,0)'); bot.addColorStop(0.3, 'rgba(2,6,16,0.78)'); bot.addColorStop(1, 'rgba(2,6,16,0.95)');
@@ -95,8 +96,11 @@ export function drawAttract(c: Ctx, time: number, top: ScoreEntry[], muted: bool
   // Staff gear is checked first so a click here does not start a round.
   pill(c, 24, 16, 110, 36, 'rgba(6,16,32,0.7)', 'rgba(160,190,220,0.35)', 1.5, 18);
   text(c, 'STAFF', 79, 41, { size: 18, align: 'center', color: 'rgba(200,220,240,0.7)', spacing: 3, weight: 600 });
+  pill(c, 148, 16, 190, 36, 'rgba(6,16,32,0.7)', 'rgba(160,190,220,0.35)', 1.5, 18);
+  text(c, `MAP: ${(mapPin ?? 'random').toUpperCase()}`, 243, 41, { size: 18, align: 'center', color: 'rgba(200,220,240,0.7)', spacing: 2, weight: 600 });
   return [
     { id: 'staff', x: 24, y: 16, w: 110, h: 36 },
+    { id: 'map', x: 148, y: 16, w: 190, h: 36 },
     { id: 'start', x: 0, y: 0, w: W, h: H },
   ];
 }
@@ -106,6 +110,7 @@ export interface StaffState {
   fullscreen: boolean;
   confirmClear: boolean;
   pausedHint: boolean;
+  mapPin: MapId | null;
 }
 
 /** On-screen staff menu. Replaces the old key-chord-only maintenance path. */
@@ -119,14 +124,15 @@ export function drawStaff(c: Ctx, s: StaffState): Button[] {
     { id: 'mute', label: s.muted ? 'SOUND IS OFF' : 'SOUND IS ON', sub: 'or press M', accent: s.muted ? '#ff8f9d' : '#5dffa6' },
     { id: 'export', label: 'EXPORT SCORES (CSV)', sub: 'downloads a file on this device', accent: '#ffd24a' },
     { id: 'clear', label: s.confirmClear ? 'CLICK AGAIN TO CONFIRM WIPE' : 'CLEAR ALL SCORES', sub: s.confirmClear ? 'this cannot be undone' : 'today and all-time on this device', accent: '#ff6b7f' },
+    { id: 'map', label: `MAP: ${(s.mapPin ?? 'random').toUpperCase()}`, sub: 'cycle random / yard / quay', accent: '#b78bff' },
     { id: 'close', label: 'CLOSE', sub: 'or press Esc', accent: '#9db9d6' },
   ];
   const buttons: Button[] = [];
   items.forEach((it, i) => {
-    const y = 280 + i * 88, x = 470, w = 660, h = 76;
+    const y = 280 + i * 75, x = 470, w = 660, h = 66;
     pill(c, x, y, w, h, 'rgba(255,255,255,0.06)', it.accent, 2, 18);
-    text(c, it.label, W / 2, y + 36, { size: 30, align: 'center', color: it.accent, spacing: 3, weight: 700 });
-    text(c, it.sub, W / 2, y + 62, { size: 20, align: 'center', color: '#8db6d8', weight: 500 });
+    text(c, it.label, W / 2, y + 31, { size: 28, align: 'center', color: it.accent, spacing: 3, weight: 700 });
+    text(c, it.sub, W / 2, y + 56, { size: 19, align: 'center', color: '#8db6d8', weight: 500 });
     buttons.push({ id: it.id, x, y, w, h });
   });
   void s.pausedHint;

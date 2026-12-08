@@ -41,3 +41,7 @@ What still needs JetBrains-tool sessions once the owner signs in: voice callouts
 - Tried to make **Junie CLI** usable headlessly for scripted sessions. It does not pick up the IDE/AIR login: a non-interactive run reports "Cannot find authorization". Its interactive login prints a `junie.jetbrains.com/cli-auth` URL that has to be approved in a browser on this box. That step is waiting on the owner.
 - Because of that, **no Junie session has produced code yet**. Night Quay (map 2) and voice callouts are deliberately *not* implemented in this pass, so they can be built in real, logged Junie sessions instead of being backfilled.
 - Infrastructure done by Grok Bot with the owner's go-ahead: public repo, GitHub Actions workflow (tests + Vite build with `VITE_BASE=/angle-lock/`) and GitHub Pages demo.
+
+## Phase 3 - Night Quay (2026-12-08)
+
+- Junie implemented the planned Night Quay layout, map selection, procedural art, and shared-engine integration, with unit and browser coverage. The owner supplied the map plan and project constraints; no human corrections are recorded in this session.

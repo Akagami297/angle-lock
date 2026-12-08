@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ANGLES } from '../src/angles';
 import { Round, titleFor, TUNING, type Summary } from '../src/engine';
+import { MAPS, type GameMap } from '../src/maps';
 import { mulberry32 } from '../src/rng';
 
 export interface Profile {
@@ -20,9 +20,9 @@ export interface Profile {
 }
 
 /** Drive a 90s round with a noisy, human-like player. Deterministic per seed. */
-export function playHuman(profile: Profile, seed: number, duration = 90): { r: Round; summary: Summary } {
+export function playHuman(profile: Profile, seed: number, duration = 90, map?: GameMap): { r: Round; summary: Summary } {
   const rng = mulberry32(seed * 10007 + profile.name.length * 13);
-  const r = new Round({ duration, seed });
+  const r = new Round({ duration, seed, map });
   const p = { x: 800, y: 450 };
   const dt = 1 / 120;
   let earlyDone = false;
@@ -34,7 +34,7 @@ export function playHuman(profile: Profile, seed: number, duration = 90): { r: R
   let lastIdx = -1;
   let guard = 0;
   while (!r.over && guard++ < 200000) {
-    const a = ANGLES[r.rep.angleIdx];
+    const a = r.map.angles[r.rep.angleIdx];
     if (r.rep.idx !== lastIdx) {
       lastIdx = r.rep.idx;
       earlyDone = false;
@@ -89,11 +89,11 @@ function median(xs: number[]): number {
 describe('human-like playtest (90s, 7 seeds each)', () => {
   const seeds = [1, 2, 3, 7, 11, 19, 42];
 
-  function run(p: Profile) {
-    return seeds.map((s) => playHuman(p, s).summary);
+  function run(p: Profile, map: GameMap) {
+    return seeds.map((s) => playHuman(p, s, 90, map).summary);
   }
 
-  it('prints a score band table and lands in the intended ranks', () => {
+  it.each(Object.values(MAPS))('prints a score band table and lands in the intended ranks on $name', (map) => {
     const rows = [
       ['casual', casual],
       ['average', average],
@@ -102,12 +102,12 @@ describe('human-like playtest (90s, 7 seeds each)', () => {
     ] as const;
     const bands: Record<string, { scores: number[]; titles: string[] }> = {};
     for (const [label, p] of rows) {
-      const sums = run(p);
+      const sums = run(p, map);
       bands[label] = { scores: sums.map((s) => s.score), titles: sums.map((s) => s.title) };
       const sc = bands[label].scores;
       // eslint-disable-next-line no-console
       console.log(
-        `${label.padEnd(8)}  min=${Math.min(...sc)}  med=${median(sc)}  max=${Math.max(...sc)}  titles=${bands[label].titles.join(',')}`,
+        `${map.id} ${label.padEnd(8)}  min=${Math.min(...sc)}  med=${median(sc)}  max=${Math.max(...sc)}  titles=${bands[label].titles.join(',')}`,
       );
     }
 

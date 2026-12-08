@@ -1,9 +1,15 @@
+import type { MapId } from './maps';
+
 const q = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
 const num = (k: string, d: number) => {
   const v = q.get(k);
   const n = v === null ? NaN : Number(v);
   return Number.isFinite(n) ? n : d;
 };
+
+export function parseMapPin(value: string | null): MapId | null {
+  return value === 'yard' || value === 'quay' ? value : null;
+}
 
 /**
  * Runtime options. Defaults are the booth settings; URL params exist so staff can tune
@@ -18,6 +24,7 @@ export const CFG = {
   idleResults: num('resultIdle', 25),
   idleBoard: num('boardIdle', 12),
   seed: q.has('seed') ? num('seed', 1) : null,
+  map: parseMapPin(q.get('map')),
   debug: q.has('debug'),
   /** Request fullscreen on the first "play" gesture. Off by default so dev/e2e aren't disrupted. */
   kiosk: q.has('kiosk'),
